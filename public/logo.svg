@@ -1,0 +1,68 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 140" role="img" aria-label="SaborHub">
+  <!-- Logo de SaborHub alineado con la app móvil (../SaborPolitecnico App/assets/logo/saborhub_logo.svg).
+       Claro: carbón cálido #1C1917, blanco cálido #FAF9F7, naranja brasa #C8431B, texto brasa #B33814.
+       Oscuro: hueso cálido #F5F3EF, carbón cálido #1C1917, brasa luminoso #F2663B, texto brasa #FF8C66. -->
+  <style>
+    .dome {
+      fill: #1c1917;
+    }
+    .knob {
+      fill: #c8431b;
+    }
+    .net-line {
+      fill: none;
+      stroke: #faf9f7;
+      stroke-width: 3;
+      stroke-linecap: round;
+      stroke-linejoin: round;
+    }
+    .net-dot {
+      fill: #faf9f7;
+    }
+    .word-sabor {
+      fill: #1c1917;
+    }
+    .word-hub {
+      fill: #b33814;
+    }
+    @media (prefers-color-scheme: dark) {
+      .dome {
+        fill: #f5f3ef;
+      }
+      .knob {
+        fill: #f2663b;
+      }
+      .net-line {
+        stroke: #1c1917;
+      }
+      .net-dot {
+        fill: #1c1917;
+      }
+      .word-sabor {
+        fill: #f5f3ef;
+      }
+      .word-hub {
+        fill: #ff8c66;
+      }
+    }
+  </style>
+  <g transform="translate(10 20)">
+    <path class="dome" d="M18 64 A32 32 0 0 1 82 64 Z" />
+    <rect class="dome" x="10" y="68" width="80" height="8" rx="4" />
+    <circle class="knob" cx="50" cy="28" r="6" />
+    <path class="net-line" d="M36 56 L50 44 L64 56 Z" />
+    <circle class="net-dot" cx="36" cy="56" r="4.5" />
+    <circle class="net-dot" cx="50" cy="44" r="4.5" />
+    <circle class="net-dot" cx="64" cy="56" r="4.5" />
+  </g>
+  <text
+    x="118"
+    y="86"
+    font-family="Inter, 'Segoe UI', Roboto, sans-serif"
+    font-size="40"
+    font-weight="800"
+    letter-spacing="-1"
+  >
+    <tspan class="word-sabor">Sabor</tspan><tspan class="word-hub">Hub</tspan>
+  </text>
+</svg>

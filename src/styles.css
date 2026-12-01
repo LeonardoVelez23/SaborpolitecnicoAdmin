@@ -5,32 +5,36 @@
  */
 :root {
   color-scheme: light;
-  --sh-bg-primary: #eee2cb;
-  --sh-bg-secondary: #f8f2e6;
-  --sh-bg-tertiary: #e3d3b4;
-  --sh-accent: #1b4532;
-  --sh-on-accent: #f8f2e6;
-  --sh-accent-light: #2f6b4d;
-  --sh-accent-muted: rgb(27 69 50 / 10%);
-  --sh-highlight: #ee4129;
+  --sh-bg-primary: #f6f4f0;
+  --sh-bg-secondary: #ffffff;
+  --sh-bg-tertiary: #ebe7e0;
+  --sh-accent: #1c1917;
+  --sh-on-accent: #faf9f7;
+  --sh-accent-light: #44403c;
+  --sh-accent-muted: rgb(28 25 23 / 8%);
+  --sh-highlight: #c8431b;
   --sh-on-highlight: #ffffff;
-  --sh-highlight-text: #b12a16;
-  --sh-text-primary: #1f2a24;
-  --sh-text-secondary: #4b5a50;
-  --sh-text-muted: #5a6559;
-  --sh-border: #cdbb97;
-  --sh-success: #2d7a4c;
-  --sh-warning: #9a5b00;
-  --sh-danger: #9f1d1d;
-  --sh-info: #2a65a8;
-  --sh-success-muted: rgb(45 122 76 / 10%);
-  --sh-danger-muted: rgb(159 29 29 / 10%);
-  --sh-info-muted: rgb(42 101 168 / 10%);
-  --sh-disabled-bg: #ddd1ba;
-  --sh-disabled-text: #625b4c;
-  /* El logo es un JPG con fondo blanco: va sobre blanco también en oscuro. */
-  --sh-logo-bg: #ffffff;
-  --sh-shadow: 0 1px 2px rgb(31 42 36 / 8%), 0 4px 12px rgb(31 42 36 / 6%);
+  --sh-highlight-text: #b33814;
+  --sh-highlight-muted: rgb(200 67 27 / 12%);
+  --sh-text-primary: #1c1917;
+  --sh-text-secondary: #57534e;
+  --sh-text-muted: #6b6660;
+  --sh-border: #e2ddd5;
+  --sh-border-strong: #7d766d;
+  --sh-success: #1f633f;
+  --sh-warning: #8a4b08;
+  --sh-danger: #b41e32;
+  --sh-on-danger: #ffffff;
+  --sh-info: #1d568c;
+  --sh-success-muted: rgb(31 99 63 / 10%);
+  --sh-warning-muted: rgb(138 75 8 / 10%);
+  --sh-danger-muted: rgb(180 30 50 / 10%);
+  --sh-info-muted: rgb(29 86 140 / 10%);
+  --sh-disabled-bg: #e5e0d8;
+  --sh-disabled-text: #6e6860;
+  --sh-logo-bg: transparent;
+  --sh-backdrop: rgb(28 25 23 / 40%);
+  --sh-shadow: 0 1px 2px rgb(28 25 23 / 8%), 0 4px 12px rgb(28 25 23 / 6%);
   --sh-radius-sm: 8px;
   --sh-radius-md: 12px;
   --sh-radius-lg: 16px;
@@ -40,29 +44,34 @@
 @media (prefers-color-scheme: dark) {
   :root {
     color-scheme: dark;
-    --sh-bg-primary: #0e1c15;
-    --sh-bg-secondary: #15281e;
-    --sh-bg-tertiary: #1f3629;
-    --sh-accent: #eee2cb;
-    --sh-on-accent: #1b4532;
-    --sh-accent-light: #a9c7b5;
-    --sh-accent-muted: rgb(238 226 203 / 16%);
-    --sh-highlight: #f2553d;
-    --sh-on-highlight: #0e1c15;
-    --sh-highlight-text: #ff8470;
-    --sh-text-primary: #f1e9da;
-    --sh-text-secondary: #c4bba8;
-    --sh-text-muted: #a39b88;
-    --sh-border: #35503f;
-    --sh-success: #6cc795;
-    --sh-warning: #f2b65a;
-    --sh-danger: #ff9a90;
-    --sh-info: #8bbceb;
-    --sh-success-muted: rgb(108 199 149 / 15%);
-    --sh-danger-muted: rgb(255 154 144 / 15%);
-    --sh-info-muted: rgb(139 188 235 / 15%);
-    --sh-disabled-bg: #2c4436;
-    --sh-disabled-text: #9a9484;
+    --sh-bg-primary: #121110;
+    --sh-bg-secondary: #1c1917;
+    --sh-bg-tertiary: #292524;
+    --sh-accent: #f5f3ef;
+    --sh-on-accent: #1c1917;
+    --sh-accent-light: #c7c1b8;
+    --sh-accent-muted: rgb(245 243 239 / 14%);
+    --sh-highlight: #f2663b;
+    --sh-on-highlight: #121110;
+    --sh-highlight-text: #ff8c66;
+    --sh-highlight-muted: rgb(242 102 59 / 18%);
+    --sh-text-primary: #f5f3ef;
+    --sh-text-secondary: #c7c1b8;
+    --sh-text-muted: #a39c93;
+    --sh-border: #332e2b;
+    --sh-border-strong: #8c857b;
+    --sh-success: #6bd19a;
+    --sh-warning: #f4bc5e;
+    --sh-danger: #ff8fa0;
+    --sh-on-danger: #121110;
+    --sh-info: #8bbcf0;
+    --sh-success-muted: rgb(107 209 154 / 15%);
+    --sh-warning-muted: rgb(244 188 94 / 15%);
+    --sh-danger-muted: rgb(255 143 160 / 15%);
+    --sh-info-muted: rgb(139 188 240 / 15%);
+    --sh-disabled-bg: #2e2a27;
+    --sh-disabled-text: #9e978e;
+    --sh-backdrop: rgb(0 0 0 / 55%);
     --sh-shadow: 0 1px 2px rgb(0 0 0 / 30%), 0 4px 12px rgb(0 0 0 / 25%);
   }
 }
@@ -78,6 +87,7 @@ body {
   margin: 0;
   background: var(--sh-bg-primary);
   color: var(--sh-text-primary);
+  accent-color: var(--sh-accent);
   font-family: var(--sh-font);
   font-size: 16px;
   line-height: 1.5;
@@ -110,14 +120,22 @@ select,
 textarea {
   width: 100%;
   padding: 0.625rem 0.75rem;
-  border: 1px solid var(--sh-border);
+  border: 1px solid var(--sh-border-strong);
   border-radius: var(--sh-radius-sm);
   background: var(--sh-bg-secondary);
   color: var(--sh-text-primary);
   font: inherit;
 }
 
-input[aria-invalid='true'] {
+input::placeholder,
+textarea::placeholder {
+  color: var(--sh-text-muted);
+  opacity: 1;
+}
+
+input[aria-invalid='true'],
+select[aria-invalid='true'],
+textarea[aria-invalid='true'] {
   border-color: var(--sh-danger);
 }
 
@@ -162,7 +180,7 @@ input[aria-invalid='true'] {
 
 .btn--ghost {
   background: transparent;
-  border-color: var(--sh-border);
+  border-color: var(--sh-border-strong);
   color: var(--sh-text-primary);
 }
 
@@ -172,7 +190,7 @@ input[aria-invalid='true'] {
 
 .btn--danger {
   background: var(--sh-danger);
-  color: #fff;
+  color: var(--sh-on-danger);
 }
 
 .link-button {

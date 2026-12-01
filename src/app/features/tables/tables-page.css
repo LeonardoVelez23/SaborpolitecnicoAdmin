@@ -118,7 +118,7 @@ th {
 }
 
 .badge--busy {
-  background: var(--sh-danger-muted);
+  background: var(--sh-highlight-muted);
   color: var(--sh-highlight-text);
 }
 

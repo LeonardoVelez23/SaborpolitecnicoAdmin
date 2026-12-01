@@ -3,14 +3,18 @@
 <div class="shell" [class.shell--menu-open]="menuOpen()">
   <nav id="menu-principal" class="sidebar" aria-label="Menú principal">
     <div class="sidebar__logo">
-      <img src="logo.jpg" alt="SaborHub" width="180" height="100" />
+      <img src="logo.svg" alt="SaborHub" width="180" height="79" />
     </div>
     <ul class="sidebar__list">
       @for (item of menu(); track item.path) {
         <li>
-          <a [routerLink]="item.path" routerLinkActive="is-active" ariaCurrentWhenActive="page" (click)="closeMenu()">{{
-            item.label
-          }}</a>
+          <a
+            [routerLink]="item.path"
+            routerLinkActive="is-active"
+            ariaCurrentWhenActive="page"
+            (click)="closeMenu()"
+            >{{ item.label }}</a
+          >
         </li>
       }
     </ul>

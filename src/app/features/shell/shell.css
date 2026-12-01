@@ -109,7 +109,7 @@
 .topbar__menu {
   display: none;
   padding: 0.25rem 0.625rem;
-  border: 1px solid var(--sh-border);
+  border: 1px solid var(--sh-border-strong);
   border-radius: var(--sh-radius-sm);
   background: transparent;
   color: var(--sh-text-primary);
@@ -174,7 +174,7 @@
     position: fixed;
     inset: 0;
     z-index: 10;
-    background: rgb(0 0 0 / 35%);
+    background: var(--sh-backdrop);
   }
 
   .topbar__menu {

@@ -1,7 +1,7 @@
 <main class="auth">
   <section class="auth__card" aria-labelledby="login-title">
     <div class="auth__logo">
-      <img src="logo.jpg" alt="SaborHub" width="280" height="156" />
+      <img src="logo.svg" alt="SaborHub" width="280" height="123" />
     </div>
     <h1 id="login-title">Panel del personal</h1>
     <p class="auth__subtitle">Inicia sesión para gestionar pedidos, caja y catálogo.</p>
@@ -25,7 +25,9 @@
           aria-describedby="identifier-error"
         />
         @if (loginForm.identifier().touched() && loginForm.identifier().invalid()) {
-          <p id="identifier-error" class="field__error">{{ loginForm.identifier().errors()[0]?.message }}</p>
+          <p id="identifier-error" class="field__error">
+            {{ loginForm.identifier().errors()[0]?.message }}
+          </p>
         }
       </div>
 
@@ -50,13 +52,22 @@
           </button>
         </div>
         @if (loginForm.password().touched() && loginForm.password().invalid()) {
-          <p id="password-error" class="field__error">{{ loginForm.password().errors()[0]?.message }}</p>
+          <p id="password-error" class="field__error">
+            {{ loginForm.password().errors()[0]?.message }}
+          </p>
         }
       </div>
 
-      <p class="auth__aside"><a routerLink="/recuperar-contrasenia">¿Olvidaste tu contraseña?</a></p>
+      <p class="auth__aside">
+        <a routerLink="/recuperar-contrasenia">¿Olvidaste tu contraseña?</a>
+      </p>
 
-      <button type="submit" class="btn btn--primary btn--block" [disabled]="busy()" [attr.aria-busy]="busy()">
+      <button
+        type="submit"
+        class="btn btn--primary btn--block"
+        [disabled]="busy()"
+        [attr.aria-busy]="busy()"
+      >
         {{ busy() ? 'Ingresando…' : 'Iniciar sesión' }}
       </button>
     </form>
