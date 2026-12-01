@@ -41,7 +41,6 @@ export class AssistedOrderDialog {
   protected readonly searching = signal(false);
   protected readonly searchError = signal<string | undefined>(undefined);
   protected readonly client = signal<ClientMatch | undefined>(undefined);
-  protected readonly consent = signal(false);
 
   protected readonly products = signal<Product[]>([]);
   protected readonly productsLoading = signal(true);
@@ -59,21 +58,12 @@ export class AssistedOrderDialog {
   );
   protected readonly clientName = computed(() => personName(this.client()));
   protected readonly blocked = computed(() => this.client()?.afiliacion === 'bloqueado');
-  protected readonly needsConsent = computed(() => {
-    const c = this.client();
-    return !!c && c.afiliacion !== 'activo' && c.afiliacion !== 'bloqueado';
-  });
   protected readonly maxSelected = computed(() => this.maxFor(this.selectedProductId()));
   protected readonly total = computed(() =>
     formatMoney(this.lines().reduce((sum, l) => sum + l.product.precio * l.cantidad, 0)),
   );
   protected readonly canSubmit = computed(
-    () =>
-      !!this.client() &&
-      !this.blocked() &&
-      (!this.needsConsent() || this.consent()) &&
-      this.lines().length > 0 &&
-      !this.busy(),
+    () => !!this.client() && !this.blocked() && this.lines().length > 0 && !this.busy(),
   );
 
   protected readonly formatMoney = formatMoney;
@@ -95,7 +85,6 @@ export class AssistedOrderDialog {
     this.searching.set(true);
     this.searchError.set(undefined);
     this.client.set(undefined);
-    this.consent.set(false);
     try {
       this.client.set(await this.api.findClient(q));
     } catch (e) {
@@ -154,19 +143,11 @@ export class AssistedOrderDialog {
         cliente_id: client.id,
         modalidad: this.modalidad(),
         detalles: this.lines().map((l) => ({ producto_id: l.product.id, cantidad: l.cantidad })),
-        consentimiento_presencial: this.consent(),
       });
       this.created.emit(order);
       this.dialog().nativeElement.close();
     } catch (e) {
-      if (e instanceof HttpErrorResponse && e.error?.codigo === 'afiliacion_requerida') {
-        this.client.update((c) => (c ? { ...c, afiliacion: null } : c));
-        this.error.set(
-          'El cliente no está afiliado a este restaurante: confirma su consentimiento presencial.',
-        );
-      } else {
-        this.error.set(errorMessage(e));
-      }
+      this.error.set(errorMessage(e));
     } finally {
       this.busy.set(false);
     }

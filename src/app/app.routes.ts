@@ -31,7 +31,8 @@ export const routes: Routes = [
           roles: GESTION,
           title: 'Dashboard',
           stage: 'A5',
-          description: 'Pedidos, ingresos aprobados, distribución por estado y modalidad y productos más vendidos, con filtro de fechas (RF-29 a RF-33).',
+          description:
+            'Pedidos, ingresos aprobados, distribución por estado y modalidad y productos más vendidos, con filtro de fechas (RF-29 a RF-33).',
         },
         loadComponent: comingSoon,
       },
@@ -43,9 +44,22 @@ export const routes: Routes = [
           roles: STAFF_ROLES,
           title: 'Pedidos',
           stage: 'A3',
-          description: 'Tablero de pedidos del día con tiempo transcurrido, responsables, cambio de estado, cancelación, pedido asistido y cobro en caja (RF-15 a RF-21, RF-23).',
+          description:
+            'Tablero de pedidos del día con tiempo transcurrido, responsables, cambio de estado, cancelación, pedido asistido y cobro en caja (RF-15 a RF-21, RF-23).',
         },
         loadComponent: () => import('./features/orders/orders-board').then((m) => m.OrdersBoard),
+      },
+      {
+        path: 'mesas',
+        title: 'Mesas · SaborHub',
+        canActivate: [roleGuard],
+        data: {
+          roles: GESTION,
+          title: 'Mesas',
+          stage: 'M9',
+          description: 'Mesas de la sucursal: crear, renombrar, activar y desactivar (RF-55).',
+        },
+        loadComponent: () => import('./features/tables/tables-page').then((m) => m.TablesPage),
       },
       {
         path: 'historial',
@@ -55,7 +69,8 @@ export const routes: Routes = [
           roles: GESTION,
           title: 'Historial de ventas',
           stage: 'A5',
-          description: 'Calendario mensual con los días con ventas y los pedidos del día elegido (RF-34).',
+          description:
+            'Calendario mensual con los días con ventas y los pedidos del día elegido (RF-34).',
         },
         loadComponent: comingSoon,
       },
@@ -67,9 +82,23 @@ export const routes: Routes = [
           roles: GESTION,
           title: 'Productos y categorías',
           stage: 'A4',
-          description: 'Catálogo de la sucursal: categorías y productos con precio, stock, estado e imagen_codigo (RF-09 a RF-11).',
+          description:
+            'Catálogo de la sucursal: categorías y productos con precio, stock, estado e imagen_codigo (RF-09 a RF-11).',
         },
         loadComponent: () => import('./features/catalog/catalog-page').then((m) => m.CatalogPage),
+      },
+      {
+        path: 'sucursales',
+        title: 'Sucursales · SaborHub',
+        canActivate: [roleGuard],
+        data: {
+          roles: ['admin'],
+          title: 'Sucursales',
+          stage: 'A7',
+          description: 'Gestión de sucursales, ubicación (coordenadas) y horarios (RF-36).',
+        },
+        loadComponent: () =>
+          import('./features/branches/branches-page').then((m) => m.BranchesPage),
       },
       {
         path: 'usuarios',
@@ -79,7 +108,8 @@ export const routes: Routes = [
           roles: ['admin'],
           title: 'Usuarios',
           stage: 'A6',
-          description: 'Empleados de la sucursal y clientes afiliados al restaurante, con búsqueda exacta, afiliación presencial y bloqueo (RF-07, RF-44).',
+          description:
+            'Empleados de la sucursal y clientes afiliados al restaurante, con búsqueda exacta, afiliación presencial y bloqueo (RF-07, RF-44).',
         },
         loadComponent: comingSoon,
       },

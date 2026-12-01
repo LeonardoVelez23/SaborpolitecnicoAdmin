@@ -1,0 +1,82 @@
+.dialog--wide {
+  width: min(640px, calc(100vw - 2rem));
+}
+
+.coords__grid {
+  margin-top: 0.5rem;
+}
+
+.coords__grid .field {
+  margin-bottom: 0.5rem;
+}
+
+.coords__clear {
+  min-height: 2.75rem;
+  display: inline-flex;
+  align-items: center;
+  padding: 0.5rem 0.25rem;
+}
+
+.summary {
+  margin: 0 0 1rem;
+  padding: 0.75rem 1rem;
+  border-radius: var(--sh-radius-sm);
+  background: var(--sh-bg-tertiary);
+}
+
+.summary p {
+  margin: 0 0 0.25rem;
+}
+
+.summary p:last-child {
+  margin-bottom: 0;
+}
+
+.check {
+  min-height: 2.75rem;
+  align-items: center;
+  cursor: pointer;
+}
+
+.check input,
+.option input {
+  width: 1.125rem;
+  height: 1.125rem;
+  flex-shrink: 0;
+}
+
+.schedule__list {
+  margin: 0.25rem 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.schedule__row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  min-height: 2.75rem;
+  padding: 0.25rem 0;
+  border-bottom: 1px solid var(--sh-border);
+}
+
+.schedule__day {
+  min-width: 7.5rem;
+  min-height: 2.75rem;
+}
+
+.schedule__times {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.schedule__times input {
+  width: 7.5rem;
+  padding: 0.5rem;
+}
+
+.schedule__closed {
+  font-size: 0.875rem;
+}

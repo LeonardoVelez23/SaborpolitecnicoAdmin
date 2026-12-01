@@ -15,7 +15,8 @@ export interface ApiResponse<T> {
   data: T;
 }
 
-export const OFFLINE_MESSAGE = 'Sin conexión con el servidor. Revisa tu internet e inténtalo de nuevo.';
+export const OFFLINE_MESSAGE =
+  'Sin conexión con el servidor. Revisa tu internet e inténtalo de nuevo.';
 export const UNKNOWN_ERROR_MESSAGE = 'Ocurrió un error inesperado. Inténtalo de nuevo.';
 
 /** Mensaje legible de un error HTTP: el del backend o uno genérico. */

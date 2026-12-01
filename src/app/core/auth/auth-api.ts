@@ -17,9 +17,7 @@ interface MessageResponse {
   message: string;
 }
 
-export type LoginResult =
-  | { kind: 'staff'; token: string; user: StaffUser }
-  | { kind: 'client' };
+export type LoginResult = { kind: 'staff'; token: string; user: StaffUser } | { kind: 'client' };
 
 /** Endpoints públicos de autenticación (`/auth/*`). */
 @Injectable({ providedIn: 'root' })

@@ -1,7 +1,13 @@
 /** Roles del personal (el backend los deriva del cargo). */
 export type StaffRole = 'admin' | 'empleado' | 'cajero' | 'cocinero' | 'mesero';
 
-export const STAFF_ROLES: readonly StaffRole[] = ['admin', 'empleado', 'cajero', 'cocinero', 'mesero'];
+export const STAFF_ROLES: readonly StaffRole[] = [
+  'admin',
+  'empleado',
+  'cajero',
+  'cocinero',
+  'mesero',
+];
 
 export function isStaffRole(rol: unknown): rol is StaffRole {
   return typeof rol === 'string' && (STAFF_ROLES as readonly string[]).includes(rol);
@@ -28,8 +34,10 @@ export interface MenuItem {
 export const MENU: readonly MenuItem[] = [
   { path: '/dashboard', label: 'Dashboard', roles: GESTION },
   { path: '/pedidos', label: 'Pedidos', roles: STAFF_ROLES },
+  { path: '/mesas', label: 'Mesas', roles: GESTION },
   { path: '/historial', label: 'Historial', roles: GESTION },
   { path: '/productos', label: 'Productos', roles: GESTION },
+  { path: '/sucursales', label: 'Sucursales', roles: ['admin'] },
   { path: '/usuarios', label: 'Usuarios', roles: ['admin'] },
 ];
 

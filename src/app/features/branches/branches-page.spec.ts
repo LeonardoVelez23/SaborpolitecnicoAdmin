@@ -1,0 +1,303 @@
+import { provideHttpClient } from '@angular/common/http';
+import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
+import { TestBed } from '@angular/core/testing';
+import { API_BASE_URL } from '../../core/api/api';
+import { SessionStore, StaffUser } from '../../core/auth/session-store';
+import { fakeJwt, staffUser } from '../../core/auth/testing';
+import { ManagedBranch } from './branches-api';
+import { BranchesPage } from './branches-page';
+import { COORDINATES_HELP } from './branch-rules';
+
+const API = 'https://api.test/api/v1';
+
+const BRANCHES: ManagedBranch[] = [
+  {
+    id: 1,
+    restaurante_id: 1,
+    nombre: 'Principal',
+    direccion: 'Av. Ladrón de Guevara E11-253',
+    telefono: '022555111',
+    horario: { lunes: [['07:00', '16:00']] },
+    activa: true,
+    payphone_store_id: 'ST-1',
+    latitud: -0.210345,
+    longitud: -78.488512,
+    restaurante: { id: 1, nombre: 'Sabor Politécnico' },
+  },
+  {
+    id: 2,
+    restaurante_id: 1,
+    nombre: 'Norte',
+    direccion: 'Av. Amazonas y Colón',
+    telefono: null,
+    horario: null,
+    activa: false,
+    payphone_store_id: null,
+    latitud: null,
+    longitud: null,
+    restaurante: { id: 1, nombre: 'Sabor Politécnico' },
+  },
+];
+
+describe('BranchesPage', () => {
+  let backend: HttpTestingController;
+
+  beforeEach(() => {
+    sessionStorage.clear();
+    if (!HTMLDialogElement.prototype.showModal) {
+      HTMLDialogElement.prototype.showModal = function () {
+        this.setAttribute('open', '');
+      };
+    }
+    if (!HTMLDialogElement.prototype.close) {
+      HTMLDialogElement.prototype.close = function () {
+        this.removeAttribute('open');
+        this.dispatchEvent(new Event('close'));
+      };
+    }
+    TestBed.configureTestingModule({
+      imports: [BranchesPage],
+      providers: [
+        provideHttpClient(),
+        provideHttpClientTesting(),
+        { provide: API_BASE_URL, useValue: API },
+      ],
+    });
+    backend = TestBed.inject(HttpTestingController);
+  });
+
+  async function render(userOverrides: Partial<StaffUser>, withRestaurants = false) {
+    TestBed.inject(SessionStore).start(fakeJwt(3600), staffUser(userOverrides));
+    const fixture = TestBed.createComponent(BranchesPage);
+    backend.expectOne(`${API}/sucursales/gestion`).flush({ success: true, data: BRANCHES });
+    if (withRestaurants) {
+      backend
+        .expectOne(`${API}/restaurantes`)
+        .flush({ success: true, data: [{ id: 1, nombre: 'Sabor Politécnico' }] });
+    }
+    await fixture.whenStable();
+    return { fixture, el: fixture.nativeElement as HTMLElement };
+  }
+
+  const type = (el: HTMLElement, selector: string, value: string) => {
+    const input = el.querySelector<HTMLInputElement>(selector)!;
+    input.value = value;
+    input.dispatchEvent(new Event('input'));
+  };
+
+  it('lista las sucursales con sus coordenadas y estado', async () => {
+    const { el } = await render({
+      rol: 'admin',
+      cargo: 'admin_restaurante',
+      restaurante_id: 1,
+      sucursal_id: null,
+    });
+    const rows = el.querySelectorAll('tbody tr');
+    expect(rows.length).toBe(2);
+    expect(el.textContent).toContain('-0.210345, -78.488512');
+    expect(el.textContent).toContain('Sin coordenadas');
+  });
+
+  it('crea una sucursal pegando "lat, lng" en un solo campo', async () => {
+    const { fixture, el } = await render({
+      rol: 'admin',
+      cargo: 'admin_restaurante',
+      restaurante_id: 1,
+      sucursal_id: null,
+    });
+
+    (el.querySelector('.btn--primary') as HTMLButtonElement).click();
+    await fixture.whenStable();
+    expect(el.textContent).toContain(COORDINATES_HELP);
+
+    type(el, '#s-nombre', 'Sur');
+    type(el, '#s-direccion', 'Av. Maldonado 123');
+
+    const latInput = el.querySelector<HTMLInputElement>('#s-latitud')!;
+    const pasteEvent = new Event('paste', { cancelable: true }) as ClipboardEvent;
+    Object.defineProperty(pasteEvent, 'clipboardData', {
+      value: { getData: () => '-0.180653, -78.467834' },
+    });
+    latInput.dispatchEvent(pasteEvent);
+    await fixture.whenStable();
+
+    expect(latInput.value).toBe('-0.180653');
+    expect(el.querySelector<HTMLInputElement>('#s-longitud')!.value).toBe('-78.467834');
+
+    el.querySelector<HTMLFormElement>('dialog form')!.dispatchEvent(new Event('submit'));
+    const req = backend.expectOne(`${API}/sucursales`);
+    expect(req.request.method).toBe('POST');
+    expect(req.request.body).toEqual({
+      nombre: 'Sur',
+      direccion: 'Av. Maldonado 123',
+      activa: true,
+      horario: null,
+      latitud: -0.180653,
+      longitud: -78.467834,
+    });
+    req.flush({
+      success: true,
+      data: {
+        id: 3,
+        restaurante_id: 1,
+        nombre: 'Sur',
+        direccion: 'Av. Maldonado 123',
+        telefono: null,
+        horario: null,
+        activa: true,
+        payphone_store_id: null,
+        latitud: -0.180653,
+        longitud: -78.467834,
+      },
+    });
+    await fixture.whenStable();
+    expect(el.querySelectorAll('tbody tr').length).toBe(3);
+  });
+
+  it('impide guardar coordenadas incompletas o fuera de rango', async () => {
+    const { fixture, el } = await render({
+      rol: 'admin',
+      cargo: 'admin_restaurante',
+      restaurante_id: 1,
+      sucursal_id: null,
+    });
+
+    (el.querySelector('.btn--primary') as HTMLButtonElement).click();
+    await fixture.whenStable();
+
+    type(el, '#s-nombre', 'Valle');
+    type(el, '#s-direccion', 'Av. Ilaló');
+    type(el, '#s-latitud', '-0.180653');
+    el.querySelector<HTMLFormElement>('dialog form')!.dispatchEvent(new Event('submit'));
+    await fixture.whenStable();
+
+    backend.expectNone(`${API}/sucursales`);
+    expect(el.textContent).toContain('Ingresa también la longitud');
+
+    type(el, '#s-latitud', '95');
+    type(el, '#s-longitud', '-78.467834');
+    el.querySelector<HTMLFormElement>('dialog form')!.dispatchEvent(new Event('submit'));
+    await fixture.whenStable();
+
+    backend.expectNone(`${API}/sucursales`);
+    expect(el.textContent).toContain('La latitud debe estar entre -90 y 90.');
+
+    type(el, '#s-latitud', '-0.1806534');
+    type(el, '#s-longitud', '-78.467834');
+    el.querySelector<HTMLFormElement>('dialog form')!.dispatchEvent(new Event('submit'));
+    await fixture.whenStable();
+
+    backend.expectNone(`${API}/sucursales`);
+    expect(el.textContent).toContain('Máximo 6 decimales.');
+  });
+
+  it('permite quitar las coordenadas al editar enviando ambos valores en null', async () => {
+    const { fixture, el } = await render({
+      rol: 'admin',
+      cargo: 'admin_restaurante',
+      restaurante_id: 1,
+      sucursal_id: null,
+    });
+
+    (el.querySelector('[aria-label="Editar Principal"]') as HTMLButtonElement).click();
+    await fixture.whenStable();
+
+    (el.querySelector('.coords__clear') as HTMLButtonElement).click();
+    await fixture.whenStable();
+
+    el.querySelector<HTMLFormElement>('dialog form')!.dispatchEvent(new Event('submit'));
+    const req = backend.expectOne(`${API}/sucursales/1`);
+    expect(req.request.method).toBe('PUT');
+    expect(req.request.body.latitud).toBeNull();
+    expect(req.request.body.longitud).toBeNull();
+    req.flush({ success: true, data: { ...BRANCHES[0], latitud: null, longitud: null } });
+    await fixture.whenStable();
+  });
+
+  it('el admin de sucursal solo edita teléfono y horario', async () => {
+    const { fixture, el } = await render({
+      rol: 'admin',
+      cargo: 'admin',
+      restaurante_id: 1,
+      sucursal_id: 1,
+    });
+
+    expect(el.querySelector('.btn--primary')).toBeNull();
+    expect(el.querySelector('[aria-label="Desactivar Principal"]')).toBeNull();
+
+    (el.querySelector('[aria-label="Editar Principal"]') as HTMLButtonElement).click();
+    await fixture.whenStable();
+
+    expect(el.querySelector('#s-latitud')).toBeNull();
+    type(el, '#s-telefono', '099888777');
+    el.querySelector<HTMLFormElement>('dialog form')!.dispatchEvent(new Event('submit'));
+
+    const req = backend.expectOne(`${API}/sucursales/1`);
+    expect(req.request.method).toBe('PUT');
+    expect(req.request.body).toEqual({
+      telefono: '099888777',
+      horario: { lunes: [['07:00', '16:00']] },
+    });
+    req.flush({ success: true, data: { ...BRANCHES[0], telefono: '099888777' } });
+    await fixture.whenStable();
+  });
+
+  it('el admin de restaurante activa una sucursal inactiva', async () => {
+    const { fixture, el } = await render({
+      rol: 'admin',
+      cargo: 'admin_restaurante',
+      restaurante_id: 1,
+      sucursal_id: null,
+    });
+
+    (el.querySelector('[aria-label="Activar Norte"]') as HTMLButtonElement).click();
+    const req = backend.expectOne(`${API}/sucursales/2`);
+    expect(req.request.method).toBe('PUT');
+    expect(req.request.body).toEqual({ activa: true });
+    req.flush({ success: true, data: { ...BRANCHES[1], activa: true } });
+    await fixture.whenStable();
+    expect(el.querySelector('[aria-label="Desactivar Norte"]')).not.toBeNull();
+  });
+
+  it('el superadmin elige restaurante al crear una sucursal', async () => {
+    const { fixture, el } = await render(
+      { rol: 'admin', cargo: 'superadmin', restaurante_id: null, sucursal_id: null },
+      true,
+    );
+
+    (el.querySelector('.btn--primary') as HTMLButtonElement).click();
+    await fixture.whenStable();
+
+    expect(el.querySelector('#s-restaurante')).not.toBeNull();
+    type(el, '#s-nombre', 'Matriz');
+    type(el, '#s-direccion', 'Calle 10');
+    el.querySelector<HTMLFormElement>('dialog form')!.dispatchEvent(new Event('submit'));
+
+    const req = backend.expectOne(`${API}/sucursales`);
+    expect(req.request.body).toEqual({
+      restaurante_id: 1,
+      nombre: 'Matriz',
+      direccion: 'Calle 10',
+      activa: true,
+      horario: null,
+      latitud: null,
+      longitud: null,
+    });
+    req.flush({
+      success: true,
+      data: {
+        id: 4,
+        restaurante_id: 1,
+        nombre: 'Matriz',
+        direccion: 'Calle 10',
+        telefono: null,
+        horario: null,
+        activa: true,
+        payphone_store_id: null,
+        latitud: null,
+        longitud: null,
+      },
+    });
+    await fixture.whenStable();
+  });
+});

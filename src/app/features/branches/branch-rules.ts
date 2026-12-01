@@ -1,0 +1,241 @@
+import { StaffUser } from '../../core/auth/session-store';
+import { DayKey, Schedule, TimeRange } from './branches-api';
+
+/** Reglas puras de sucursales: alcance, coordenadas y horario (RF-36, RN-21, RN-24). */
+
+export type AdminScope = 'platform' | 'restaurant' | 'branch' | 'none';
+
+export const COORDINATES_HELP =
+  'En Google Maps, mantén presionado el local y copia las coordenadas';
+
+export const MAX_COORDINATE_DECIMALS = 6;
+
+const NUMBER_PATTERN = /^[+-]?\d+(?:\.\d+)?$/;
+const TIME_PATTERN = /^\d{2}:\d{2}$/;
+
+export const DAYS: readonly { key: DayKey; label: string }[] = [
+  { key: 'lunes', label: 'Lunes' },
+  { key: 'martes', label: 'Martes' },
+  { key: 'miercoles', label: 'Miércoles' },
+  { key: 'jueves', label: 'Jueves' },
+  { key: 'viernes', label: 'Viernes' },
+  { key: 'sabado', label: 'Sábado' },
+  { key: 'domingo', label: 'Domingo' },
+];
+
+export interface CoordinatePair {
+  latitud: string;
+  longitud: string;
+}
+
+export interface CoordinateErrors {
+  latitud?: string;
+  longitud?: string;
+}
+
+export interface DayScheduleDraft {
+  key: DayKey;
+  label: string;
+  open: boolean;
+  start: string;
+  end: string;
+  extraRanges: TimeRange[];
+}
+
+/** Alcance del administrador según cargo y asignaciones (RN-21, RN-24). */
+export function adminScope(
+  user: Pick<StaffUser, 'rol' | 'cargo' | 'restaurante_id' | 'sucursal_id'> | undefined,
+): AdminScope {
+  if (!user || user.rol !== 'admin') return 'none';
+  const cargo = user.cargo?.trim().toLowerCase() ?? '';
+  if (cargo === 'superadmin' || (user.restaurante_id == null && user.sucursal_id == null)) {
+    return 'platform';
+  }
+  if (cargo === 'admin_restaurante' || user.sucursal_id == null) {
+    return 'restaurant';
+  }
+  return 'branch';
+}
+
+/** `superadmin` y `admin_restaurante` pueden crear sucursales y editar todos sus datos. */
+export function canManageBranches(
+  user: Pick<StaffUser, 'rol' | 'cargo' | 'restaurante_id' | 'sucursal_id'> | undefined,
+): boolean {
+  const scope = adminScope(user);
+  return scope === 'platform' || scope === 'restaurant';
+}
+
+export function isSuperadmin(
+  user: Pick<StaffUser, 'rol' | 'cargo' | 'restaurante_id' | 'sucursal_id'> | undefined,
+): boolean {
+  return adminScope(user) === 'platform';
+}
+
+/**
+ * Extrae `latitud` y `longitud` si el texto pegado o escrito tiene la forma `"lat, lng"`
+ * (también admite paréntesis exteriores, espacios opcionales o `;`).
+ */
+export function parseCoordinatePair(
+  raw: string,
+  allowCompactIntegers = true,
+): CoordinatePair | undefined {
+  let cleaned = raw.trim();
+  if (!cleaned) return undefined;
+  if (cleaned.startsWith('(') && cleaned.endsWith(')')) {
+    cleaned = cleaned.slice(1, -1).trim();
+  }
+  const separator = cleaned.includes(';') ? ';' : ',';
+  const parts = cleaned.split(separator);
+  if (parts.length !== 2) return undefined;
+
+  const left = parts[0].trim();
+  const right = parts[1].trim();
+  if (!NUMBER_PATTERN.test(left) || !NUMBER_PATTERN.test(right)) return undefined;
+
+  if (!allowCompactIntegers) {
+    const hasDecimal = left.includes('.') || right.includes('.');
+    const hasWhitespace = /\s/.test(cleaned);
+    const hasSecondSign = right.startsWith('-') || right.startsWith('+');
+    if (separator === ',' && !hasDecimal && !hasWhitespace && !hasSecondSign) {
+      return undefined;
+    }
+  }
+
+  return {
+    latitud: left.replace(/^\+/, ''),
+    longitud: right.replace(/^\+/, ''),
+  };
+}
+
+/** Valida una coordenada individual: número finito, máximo 6 decimales y rango WGS84. */
+export function validateCoordinateValue(
+  raw: string,
+  kind: 'latitud' | 'longitud',
+): string | undefined {
+  const trimmed = raw.trim();
+  if (!trimmed) return undefined;
+  if (!NUMBER_PATTERN.test(trimmed)) {
+    return 'Ingresa un número válido (ej. -0.180653).';
+  }
+  const dot = trimmed.indexOf('.');
+  if (dot !== -1 && trimmed.length - dot - 1 > MAX_COORDINATE_DECIMALS) {
+    return `Máximo ${MAX_COORDINATE_DECIMALS} decimales.`;
+  }
+  const value = Number(trimmed);
+  if (!Number.isFinite(value)) {
+    return 'Ingresa un número válido (ej. -0.180653).';
+  }
+  if (kind === 'latitud' && (value < -90 || value > 90)) {
+    return 'La latitud debe estar entre -90 y 90.';
+  }
+  if (kind === 'longitud' && (value < -180 || value > 180)) {
+    return 'La longitud debe estar entre -180 y 180.';
+  }
+  return undefined;
+}
+
+/** Valida el par de coordenadas: juntas (ambas con valor o ambas vacías), rango y decimales. */
+export function validateCoordinatePair(latRaw: string, lngRaw: string): CoordinateErrors {
+  const hasLat = latRaw.trim().length > 0;
+  const hasLng = lngRaw.trim().length > 0;
+  if (!hasLat && !hasLng) return {};
+
+  const errors: CoordinateErrors = {};
+  if (!hasLat) {
+    errors.latitud = 'Ingresa también la latitud o deja ambas vacías.';
+  } else {
+    const err = validateCoordinateValue(latRaw, 'latitud');
+    if (err) errors.latitud = err;
+  }
+
+  if (!hasLng) {
+    errors.longitud = 'Ingresa también la longitud o deja ambas vacías.';
+  } else {
+    const err = validateCoordinateValue(lngRaw, 'longitud');
+    if (err) errors.longitud = err;
+  }
+  return errors;
+}
+
+/** Convierte los textos validados al formato que espera la API (`number | null`). */
+export function toCoordinatePayload(
+  latRaw: string,
+  lngRaw: string,
+): { latitud: number | null; longitud: number | null } {
+  const lat = latRaw.trim();
+  const lng = lngRaw.trim();
+  if (!lat && !lng) return { latitud: null, longitud: null };
+  return { latitud: Number(lat), longitud: Number(lng) };
+}
+
+export function formatCoordinates(
+  lat: number | null | undefined,
+  lng: number | null | undefined,
+): string {
+  if (lat == null || lng == null) return '';
+  return `${lat}, ${lng}`;
+}
+
+export function scheduleToDraft(horario: Schedule | null | undefined): {
+  unrestricted: boolean;
+  days: DayScheduleDraft[];
+} {
+  if (!horario) {
+    return {
+      unrestricted: true,
+      days: DAYS.map((d) => ({
+        key: d.key,
+        label: d.label,
+        open: false,
+        start: '08:00',
+        end: '17:00',
+        extraRanges: [],
+      })),
+    };
+  }
+  return {
+    unrestricted: false,
+    days: DAYS.map((d) => {
+      const ranges = horario[d.key] ?? [];
+      const first = ranges[0];
+      return {
+        key: d.key,
+        label: d.label,
+        open: ranges.length > 0,
+        start: first?.[0] ?? '08:00',
+        end: first?.[1] ?? '17:00',
+        extraRanges: ranges.slice(1),
+      };
+    }),
+  };
+}
+
+export function validateScheduleDraft(
+  unrestricted: boolean,
+  days: readonly DayScheduleDraft[],
+): string | undefined {
+  if (unrestricted) return undefined;
+  for (const day of days) {
+    if (!day.open) continue;
+    if (!TIME_PATTERN.test(day.start) || !TIME_PATTERN.test(day.end)) {
+      return `En ${day.label}, indica las horas en formato HH:mm.`;
+    }
+    if (day.start >= day.end) {
+      return `En ${day.label}, la hora de cierre debe ser posterior a la de apertura.`;
+    }
+  }
+  return undefined;
+}
+
+export function draftToSchedule(
+  unrestricted: boolean,
+  days: readonly DayScheduleDraft[],
+): Schedule | null {
+  if (unrestricted) return null;
+  const schedule: Schedule = {};
+  for (const day of days) {
+    if (!day.open) continue;
+    schedule[day.key] = [[day.start, day.end], ...day.extraRanges];
+  }
+  return schedule;
+}

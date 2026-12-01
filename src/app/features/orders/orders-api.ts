@@ -85,7 +85,6 @@ export interface AssistedOrderInput {
   cliente_id: number;
   modalidad: Modality;
   detalles: { producto_id: number; cantidad: number }[];
-  consentimiento_presencial: boolean;
 }
 
 /** Pedidos, pagos, productos y clientes para el tablero (RF-14 a RF-24). */

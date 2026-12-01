@@ -7,15 +7,17 @@ describe('roles y menú (RNF-14)', () => {
     expect(paths('admin')).toEqual([
       '/dashboard',
       '/pedidos',
+      '/mesas',
       '/historial',
       '/productos',
+      '/sucursales',
       '/usuarios',
     ]);
   });
 
-  it('cajero y empleado ven todo menos usuarios', () => {
+  it('cajero y empleado ven gestión y mesas, pero no sucursales ni usuarios', () => {
     for (const rol of ['cajero', 'empleado'] as const) {
-      expect(paths(rol)).toEqual(['/dashboard', '/pedidos', '/historial', '/productos']);
+      expect(paths(rol)).toEqual(['/dashboard', '/pedidos', '/mesas', '/historial', '/productos']);
     }
   });
 

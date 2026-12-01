@@ -8,9 +8,17 @@ import { ToastService } from './toast.service';
   template: `
     <div class="toasts" role="status" aria-live="polite">
       @for (toast of toastService.toasts(); track toast.id) {
-        <div [class]="'toast toast--' + toast.kind" [attr.role]="toast.kind === 'error' ? 'alert' : null">
+        <div
+          [class]="'toast toast--' + toast.kind"
+          [attr.role]="toast.kind === 'error' ? 'alert' : null"
+        >
           <span>{{ toast.message }}</span>
-          <button type="button" class="toast__close" aria-label="Cerrar aviso" (click)="toastService.dismiss(toast.id)">
+          <button
+            type="button"
+            class="toast__close"
+            aria-label="Cerrar aviso"
+            (click)="toastService.dismiss(toast.id)"
+          >
             ×
           </button>
         </div>

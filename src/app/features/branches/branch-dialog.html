@@ -1,0 +1,265 @@
+<dialog
+  #dialog
+  class="dialog dialog--wide"
+  aria-labelledby="sucursal-titulo"
+  (close)="closed.emit()"
+>
+  <form novalidate (submit)="onSubmit($event)">
+    <h2 id="sucursal-titulo">{{ branch() ? 'Editar sucursal' : 'Nueva sucursal' }}</h2>
+
+    @if (error(); as message) {
+      <p class="banner banner--error" role="alert">{{ message }}</p>
+    }
+
+    @if (fullEdit()) {
+      @if (!isEditing() && needsRestaurant()) {
+        <div class="field">
+          <label for="s-restaurante">Restaurante</label>
+          <select
+            id="s-restaurante"
+            [formField]="branchForm.restaurante"
+            [attr.aria-invalid]="
+              branchForm.restaurante().touched() && branchForm.restaurante().invalid()
+            "
+            aria-describedby="s-restaurante-error"
+          >
+            <option value="">Elige un restaurante</option>
+            @for (r of restaurants(); track r.id) {
+              <option [value]="r.id">{{ r.nombre }}</option>
+            }
+          </select>
+          @if (branchForm.restaurante().touched() && branchForm.restaurante().invalid()) {
+            <p id="s-restaurante-error" class="field__error">
+              {{ branchForm.restaurante().errors()[0]?.message }}
+            </p>
+          }
+        </div>
+      }
+
+      <div class="field">
+        <label for="s-nombre">Nombre</label>
+        <input
+          id="s-nombre"
+          type="text"
+          autocomplete="off"
+          [formField]="branchForm.nombre"
+          [attr.aria-invalid]="branchForm.nombre().touched() && branchForm.nombre().invalid()"
+          aria-describedby="s-nombre-error"
+        />
+        @if (branchForm.nombre().touched() && branchForm.nombre().invalid()) {
+          <p id="s-nombre-error" class="field__error">
+            {{ branchForm.nombre().errors()[0]?.message }}
+          </p>
+        }
+      </div>
+
+      <div class="field">
+        <label for="s-direccion">Dirección</label>
+        <input
+          id="s-direccion"
+          type="text"
+          autocomplete="street-address"
+          [formField]="branchForm.direccion"
+          [attr.aria-invalid]="branchForm.direccion().touched() && branchForm.direccion().invalid()"
+          aria-describedby="s-direccion-error"
+        />
+        @if (branchForm.direccion().touched() && branchForm.direccion().invalid()) {
+          <p id="s-direccion-error" class="field__error">
+            {{ branchForm.direccion().errors()[0]?.message }}
+          </p>
+        }
+      </div>
+
+      <div class="grid">
+        <div class="field">
+          <label for="s-telefono">Teléfono <span class="optional">(opcional)</span></label>
+          <input
+            id="s-telefono"
+            type="tel"
+            autocomplete="tel"
+            [formField]="branchForm.telefono"
+            [attr.aria-invalid]="branchForm.telefono().touched() && branchForm.telefono().invalid()"
+          />
+          @if (branchForm.telefono().touched() && branchForm.telefono().invalid()) {
+            <p class="field__error">{{ branchForm.telefono().errors()[0]?.message }}</p>
+          }
+        </div>
+
+        <div class="field">
+          <label for="s-payphone"
+            >StoreId de Payphone <span class="optional">(opcional)</span></label
+          >
+          <input
+            id="s-payphone"
+            type="text"
+            autocomplete="off"
+            [formField]="branchForm.payphone_store_id"
+            [attr.aria-invalid]="
+              branchForm.payphone_store_id().touched() && branchForm.payphone_store_id().invalid()
+            "
+          />
+          @if (
+            branchForm.payphone_store_id().touched() && branchForm.payphone_store_id().invalid()
+          ) {
+            <p class="field__error">{{ branchForm.payphone_store_id().errors()[0]?.message }}</p>
+          }
+        </div>
+      </div>
+
+      <fieldset class="field coords">
+        <legend>Ubicación (coordenadas) <span class="optional">(opcional)</span></legend>
+        <p id="s-coords-ayuda" class="optional hint">
+          {{ coordinatesHelp }}. Puedes pegar «lat, lng» en un solo campo.
+        </p>
+
+        <div class="grid coords__grid">
+          <div class="field">
+            <label for="s-latitud">Latitud</label>
+            <input
+              id="s-latitud"
+              type="text"
+              inputmode="decimal"
+              autocomplete="off"
+              placeholder="-0.180653"
+              [formField]="branchForm.latitud"
+              [attr.aria-invalid]="branchForm.latitud().touched() && branchForm.latitud().invalid()"
+              aria-describedby="s-coords-ayuda s-latitud-error"
+              (paste)="onCoordinatePaste($event)"
+              (input)="onCoordinateInput($event)"
+            />
+            @if (branchForm.latitud().touched() && branchForm.latitud().invalid()) {
+              <p id="s-latitud-error" class="field__error" role="alert">
+                {{ branchForm.latitud().errors()[0]?.message }}
+              </p>
+            }
+          </div>
+
+          <div class="field">
+            <label for="s-longitud">Longitud</label>
+            <input
+              id="s-longitud"
+              type="text"
+              inputmode="decimal"
+              autocomplete="off"
+              placeholder="-78.467834"
+              [formField]="branchForm.longitud"
+              [attr.aria-invalid]="
+                branchForm.longitud().touched() && branchForm.longitud().invalid()
+              "
+              aria-describedby="s-coords-ayuda s-longitud-error"
+              (paste)="onCoordinatePaste($event)"
+              (input)="onCoordinateInput($event)"
+            />
+            @if (branchForm.longitud().touched() && branchForm.longitud().invalid()) {
+              <p id="s-longitud-error" class="field__error" role="alert">
+                {{ branchForm.longitud().errors()[0]?.message }}
+              </p>
+            }
+          </div>
+        </div>
+
+        @if (hasCoordinates()) {
+          <button type="button" class="link-button coords__clear" (click)="clearCoordinates()">
+            Quitar coordenadas
+          </button>
+        }
+      </fieldset>
+
+      <label class="check">
+        <input type="checkbox" [formField]="branchForm.activa" />
+        Sucursal activa (recibe pedidos en su horario)
+      </label>
+    } @else if (branch(); as b) {
+      <div class="summary">
+        <p>
+          <strong>{{ b.nombre }}</strong>
+        </p>
+        <p class="optional">{{ b.direccion }}</p>
+        <p class="optional">Ubicación: {{ readOnlyCoords() || 'Sin coordenadas registradas' }}</p>
+        <p class="optional hint">
+          Como administrador de sucursal puedes actualizar el teléfono y el horario.
+        </p>
+      </div>
+
+      <div class="field">
+        <label for="s-telefono">Teléfono <span class="optional">(opcional)</span></label>
+        <input
+          id="s-telefono"
+          type="tel"
+          autocomplete="tel"
+          [formField]="branchForm.telefono"
+          [attr.aria-invalid]="branchForm.telefono().touched() && branchForm.telefono().invalid()"
+        />
+        @if (branchForm.telefono().touched() && branchForm.telefono().invalid()) {
+          <p class="field__error">{{ branchForm.telefono().errors()[0]?.message }}</p>
+        }
+      </div>
+    }
+
+    <fieldset class="field schedule">
+      <legend>Horario de atención</legend>
+      <label class="check">
+        <input
+          type="checkbox"
+          [checked]="unrestrictedSchedule()"
+          (change)="
+            unrestrictedSchedule.set($any($event.target).checked); scheduleError.set(undefined)
+          "
+        />
+        Sin restricción de horario
+      </label>
+
+      @if (!unrestrictedSchedule()) {
+        <ul class="schedule__list">
+          @for (day of scheduleDays(); track day.key) {
+            <li class="schedule__row">
+              <label class="option schedule__day">
+                <input
+                  type="checkbox"
+                  [checked]="day.open"
+                  (change)="toggleDay(day.key, $any($event.target).checked)"
+                />
+                {{ day.label }}
+              </label>
+              @if (day.open) {
+                <div class="schedule__times">
+                  <label class="sr-only" [attr.for]="'h-ini-' + day.key">
+                    Apertura {{ day.label }}
+                  </label>
+                  <input
+                    [id]="'h-ini-' + day.key"
+                    type="time"
+                    [value]="day.start"
+                    (input)="setDayTime(day.key, 'start', $any($event.target).value)"
+                  />
+                  <span aria-hidden="true">a</span>
+                  <label class="sr-only" [attr.for]="'h-fin-' + day.key">
+                    Cierre {{ day.label }}
+                  </label>
+                  <input
+                    [id]="'h-fin-' + day.key"
+                    type="time"
+                    [value]="day.end"
+                    (input)="setDayTime(day.key, 'end', $any($event.target).value)"
+                  />
+                </div>
+              } @else {
+                <span class="optional schedule__closed">Cerrado</span>
+              }
+            </li>
+          }
+        </ul>
+      }
+      @if (scheduleError(); as msg) {
+        <p class="field__error" role="alert">{{ msg }}</p>
+      }
+    </fieldset>
+
+    <div class="dialog__actions">
+      <button type="button" class="btn btn--ghost" (click)="close()">Cancelar</button>
+      <button type="submit" class="btn btn--primary" [disabled]="busy()" [attr.aria-busy]="busy()">
+        {{ busy() ? 'Guardando…' : branch() ? 'Guardar cambios' : 'Crear sucursal' }}
+      </button>
+    </div>
+  </form>
+</dialog>

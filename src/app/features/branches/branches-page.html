@@ -1,0 +1,117 @@
+@if (error(); as message) {
+  <div class="banner banner--error" role="alert">
+    {{ message }}
+    <button type="button" class="link-button" (click)="load()">Reintentar</button>
+  </div>
+}
+
+<section class="panel" aria-labelledby="sucursales-titulo">
+  <div class="panel__head">
+    <div>
+      <h2 id="sucursales-titulo">Sucursales</h2>
+      @if (!canManage()) {
+        <p class="subtitle">
+          Puedes actualizar el teléfono y el horario de atención de tu sucursal.
+        </p>
+      }
+    </div>
+    @if (canManage()) {
+      <button type="button" class="btn btn--primary" (click)="creating.set(true)">
+        + Nueva sucursal
+      </button>
+    }
+  </div>
+
+  @if (loading() && !loaded()) {
+    <p class="empty" role="status">Cargando sucursales…</p>
+  } @else if (loaded()) {
+    @if (branches().length) {
+      <div class="table-wrap">
+        <table>
+          <caption class="sr-only">
+            Sucursales de tu alcance
+          </caption>
+          <thead>
+            <tr>
+              <th scope="col">Sucursal</th>
+              <th scope="col">Dirección</th>
+              <th scope="col">Teléfono</th>
+              <th scope="col">Ubicación</th>
+              <th scope="col">Estado</th>
+              <th scope="col"><span class="sr-only">Acciones</span></th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (b of branches(); track b.id) {
+              <tr [attr.aria-busy]="busyId() === b.id">
+                <td>
+                  <span class="name">{{ b.nombre }}</span>
+                  @if (b.restaurante?.nombre) {
+                    <span class="meta">{{ b.restaurante?.nombre }}</span>
+                  }
+                </td>
+                <td>{{ b.direccion }}</td>
+                <td class="tel">{{ b.telefono || '—' }}</td>
+                <td class="coords">
+                  @if (formatCoordinates(b.latitud, b.longitud); as coords) {
+                    <span>{{ coords }}</span>
+                  } @else {
+                    <span class="meta">Sin coordenadas</span>
+                  }
+                </td>
+                <td>
+                  <span [class]="b.activa ? 'badge badge--on' : 'badge badge--off'">
+                    {{ b.activa ? 'Activa' : 'Inactiva' }}
+                  </span>
+                </td>
+                <td class="actions">
+                  <button
+                    type="button"
+                    class="link-button action-btn"
+                    [attr.aria-label]="'Editar ' + b.nombre"
+                    [disabled]="busyId() === b.id"
+                    (click)="editing.set(b)"
+                  >
+                    Editar
+                  </button>
+                  @if (canManage()) {
+                    <button
+                      type="button"
+                      class="link-button action-btn"
+                      [attr.aria-label]="(b.activa ? 'Desactivar ' : 'Activar ') + b.nombre"
+                      [disabled]="busyId() === b.id"
+                      (click)="toggleActive(b)"
+                    >
+                      {{ b.activa ? 'Desactivar' : 'Activar' }}
+                    </button>
+                  }
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    } @else {
+      <p class="empty">Aún no hay sucursales registradas.</p>
+    }
+  }
+</section>
+
+@if (creating()) {
+  <sh-branch-dialog
+    [fullEdit]="true"
+    [needsRestaurant]="superadmin()"
+    [restaurants]="restaurants()"
+    (saved)="onSaved($event)"
+    (closed)="creating.set(false)"
+  />
+}
+
+@if (editing(); as branch) {
+  <sh-branch-dialog
+    [branch]="branch"
+    [fullEdit]="canManage()"
+    (saved)="onSaved($event)"
+    (closed)="editing.set(undefined)"
+  />
+}

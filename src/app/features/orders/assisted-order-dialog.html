@@ -35,22 +35,18 @@
           · Afiliado
         }
         @case ('bloqueado') {
-          <p class="field__error">Este cliente está bloqueado en el restaurante; no se le pueden registrar pedidos.</p>
+          <p class="field__error">
+            Este cliente está bloqueado en el restaurante; no se le pueden registrar pedidos.
+          </p>
         }
         @case ('retirado') {
-          · Retiró su afiliación
+          · Sin afiliación activa (se reactivará con este pedido)
         }
         @default {
-          · Sin afiliación
+          · Sin afiliación previa (se afiliará con este pedido)
         }
       }
     </div>
-    @if (needsConsent()) {
-      <label class="check">
-        <input type="checkbox" [checked]="consent()" (change)="consent.set($any($event.target).checked)" />
-        El cliente aceptó en persona compartir sus datos con el restaurante.
-      </label>
-    }
   }
 
   <h3>2. Productos</h3>
@@ -60,10 +56,18 @@
   <div class="row">
     <div class="field">
       <label for="producto">Producto</label>
-      <select id="producto" [value]="selectedProductId() ?? ''" (change)="onProduct($any($event.target).value)">
-        <option value="">{{ productsLoading() ? 'Cargando productos…' : 'Elige un producto' }}</option>
+      <select
+        id="producto"
+        [value]="selectedProductId() ?? ''"
+        (change)="onProduct($any($event.target).value)"
+      >
+        <option value="">
+          {{ productsLoading() ? 'Cargando productos…' : 'Elige un producto' }}
+        </option>
         @for (p of available(); track p.id) {
-          <option [value]="p.id">{{ p.nombre }} · {{ formatMoney(p.precio) }} ({{ p.cantidad_disponible }})</option>
+          <option [value]="p.id">
+            {{ p.nombre }} · {{ formatMoney(p.precio) }} ({{ p.cantidad_disponible }})
+          </option>
         }
       </select>
     </div>
@@ -142,7 +146,12 @@
 
     <div class="dialog__actions">
       <button type="button" class="btn btn--ghost" (click)="close()">Cancelar</button>
-      <button type="submit" class="btn btn--primary" [disabled]="!canSubmit()" [attr.aria-busy]="busy()">
+      <button
+        type="submit"
+        class="btn btn--primary"
+        [disabled]="!canSubmit()"
+        [attr.aria-busy]="busy()"
+      >
         {{ busy() ? 'Creando…' : 'Crear pedido' }}
       </button>
     </div>
