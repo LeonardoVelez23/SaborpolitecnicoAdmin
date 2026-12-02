@@ -10,7 +10,6 @@ import {
   signal,
   viewChild,
 } from '@angular/core';
-import { HttpErrorResponse } from '@angular/common/http';
 import { errorMessage } from '../../core/api/api';
 import { formatMoney, personName } from './order-rules';
 import { ClientMatch, Modality, Order, OrdersApi, Product } from './orders-api';
@@ -86,13 +85,16 @@ export class AssistedOrderDialog {
     this.searchError.set(undefined);
     this.client.set(undefined);
     try {
-      this.client.set(await this.api.findClient(q));
+      const match = await this.api.findClient(q);
+      if (match) {
+        this.client.set(match);
+      } else {
+        this.searchError.set(
+          'No hay un cliente con esa identificación o correo. Debe registrarse en la app.',
+        );
+      }
     } catch (e) {
-      this.searchError.set(
-        e instanceof HttpErrorResponse && e.status === 404
-          ? 'No hay un cliente con esa identificación o correo. Debe registrarse en la app.'
-          : errorMessage(e),
-      );
+      this.searchError.set(errorMessage(e));
     } finally {
       this.searching.set(false);
     }

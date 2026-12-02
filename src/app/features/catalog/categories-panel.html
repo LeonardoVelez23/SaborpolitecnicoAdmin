@@ -1,0 +1,88 @@
+<section class="panel categories" aria-labelledby="categorias-titulo">
+  <h2 id="categorias-titulo">Categorías</h2>
+  <ul>
+    <li>
+      <button
+        type="button"
+        class="category"
+        [class.is-active]="selectedId() === null"
+        [attr.aria-pressed]="selectedId() === null"
+        (click)="selected.emit(null)"
+      >
+        Todas <span class="count">{{ totalProducts() }}</span>
+      </button>
+    </li>
+    @for (c of categories(); track c.id) {
+      <li>
+        @if (editingId() === c.id) {
+          <input
+            class="rename"
+            type="text"
+            [attr.aria-label]="'Nuevo nombre de ' + c.nombre"
+            [value]="draft()"
+            [disabled]="busy() === c.id"
+            (input)="draft.set($any($event.target).value)"
+            (keydown)="onRenameKey($event, c)"
+            (blur)="saveRename(c)"
+          />
+        } @else if (confirmingId() === c.id) {
+          <span class="confirm" role="alert">¿Eliminar "{{ c.nombre }}"?</span>
+          <button type="button" class="link-button link-button--danger" (click)="deleteCategory(c)">
+            Sí
+          </button>
+          <button type="button" class="link-button" (click)="confirmingId.set(undefined)">
+            No
+          </button>
+        } @else {
+          <button
+            type="button"
+            class="category"
+            [class.is-active]="selectedId() === c.id"
+            [attr.aria-pressed]="selectedId() === c.id"
+            (click)="selected.emit(c.id)"
+          >
+            {{ c.nombre }} <span class="count">{{ counts().get(c.id) ?? 0 }}</span>
+          </button>
+          <button
+            type="button"
+            class="icon-button"
+            [attr.aria-label]="'Renombrar ' + c.nombre"
+            [disabled]="busy() === c.id"
+            (click)="startRename(c)"
+          >
+            ✎
+          </button>
+          @if (canDelete()) {
+            <button
+              type="button"
+              class="icon-button icon-button--danger"
+              [attr.aria-label]="'Eliminar ' + c.nombre"
+              [disabled]="busy() === c.id"
+              (click)="confirmingId.set(c.id)"
+            >
+              🗑
+            </button>
+          }
+        }
+      </li>
+    }
+  </ul>
+  <form class="new-category" novalidate (submit)="addCategory($event)">
+    <label class="sr-only" for="nueva-categoria">Nueva categoría</label>
+    <input
+      id="nueva-categoria"
+      type="text"
+      placeholder="Nueva categoría"
+      autocomplete="off"
+      [value]="newCategory()"
+      (input)="newCategory.set($any($event.target).value)"
+    />
+    <button
+      type="submit"
+      class="btn btn--ghost"
+      [disabled]="!newCategory().trim() || busy() === 'new'"
+    >
+      Agregar
+    </button>
+  </form>
+</section>

@@ -12,36 +12,20 @@ import {
 } from '@angular/core';
 import { form, FormField, maxLength, submit, validate } from '@angular/forms/signals';
 import { errorMessage } from '../../core/api/api';
+import { BranchesApi, DayKey, ManagedBranch, RestaurantRef } from './branches-api';
 import {
-  BranchCreateInput,
-  BranchesApi,
-  BranchUpdateInput,
-  DayKey,
-  ManagedBranch,
-  RestaurantRef,
-} from './branches-api';
-import {
+  BranchDraft,
   COORDINATES_HELP,
   DayScheduleDraft,
   draftToSchedule,
   formatCoordinates,
   parseCoordinatePair,
   scheduleToDraft,
-  toCoordinatePayload,
+  toBranchCreate,
+  toBranchUpdate,
   validateCoordinatePair,
   validateScheduleDraft,
 } from './branch-rules';
-
-interface BranchModel {
-  restaurante: string;
-  nombre: string;
-  direccion: string;
-  telefono: string;
-  payphone_store_id: string;
-  activa: boolean;
-  latitud: string;
-  longitud: string;
-}
 
 /** Crear o editar una sucursal con ubicación y horario (RF-36, RN-24). */
 @Component({
@@ -70,7 +54,7 @@ export class BranchDialog {
   protected readonly scheduleError = signal<string | undefined>(undefined);
   protected readonly coordinatesHelp = COORDINATES_HELP;
 
-  protected readonly model = signal<BranchModel>({
+  protected readonly model = signal<BranchDraft>({
     restaurante: '',
     nombre: '',
     direccion: '',
@@ -191,47 +175,14 @@ export class BranchDialog {
       this.busy.set(true);
       this.error.set(undefined);
       try {
-        const m = this.model();
         const horario = draftToSchedule(this.unrestrictedSchedule(), this.scheduleDays());
         const existing = this.branch();
-        let result: ManagedBranch;
-
-        if (existing && !this.fullEdit()) {
-          const changes: BranchUpdateInput = {
-            telefono: m.telefono.trim() || null,
-            horario,
-          };
-          result = await this.api.update(existing.id, changes);
-        } else if (existing) {
-          const coords = toCoordinatePayload(m.latitud, m.longitud);
-          const changes: BranchUpdateInput = {
-            nombre: m.nombre.trim(),
-            direccion: m.direccion.trim(),
-            telefono: m.telefono.trim() || null,
-            payphone_store_id: m.payphone_store_id.trim() || null,
-            activa: m.activa,
-            horario,
-            latitud: coords.latitud,
-            longitud: coords.longitud,
-          };
-          result = await this.api.update(existing.id, changes);
-        } else {
-          const coords = toCoordinatePayload(m.latitud, m.longitud);
-          const telefono = m.telefono.trim();
-          const storeId = m.payphone_store_id.trim();
-          const input: BranchCreateInput = {
-            ...(this.needsRestaurant() ? { restaurante_id: Number(m.restaurante) } : {}),
-            nombre: m.nombre.trim(),
-            direccion: m.direccion.trim(),
-            ...(telefono ? { telefono } : {}),
-            ...(storeId ? { payphone_store_id: storeId } : {}),
-            activa: m.activa,
-            horario,
-            latitud: coords.latitud,
-            longitud: coords.longitud,
-          };
-          result = await this.api.create(input);
-        }
+        const result = existing
+          ? await this.api.update(
+              existing.id,
+              toBranchUpdate(this.model(), horario, this.fullEdit()),
+            )
+          : await this.api.create(toBranchCreate(this.model(), horario, this.needsRestaurant()));
 
         this.saved.emit(result);
         this.close();

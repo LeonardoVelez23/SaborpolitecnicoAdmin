@@ -13,14 +13,13 @@ import {
   StatusFilter,
   stockLevel,
 } from './catalog-rules';
+import { CategoriesPanel } from './categories-panel';
 import { ProductDialog } from './product-dialog';
-
-type Pending = { kind: 'category' | 'product'; id: number } | undefined;
 
 /** Catálogo de la sucursal: categorías y productos (RF-09 a RF-12). */
 @Component({
   selector: 'sh-catalog-page',
-  imports: [ProductDialog],
+  imports: [CategoriesPanel, ProductDialog],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './catalog-page.html',
   styleUrl: './catalog-page.css',
@@ -45,11 +44,8 @@ export class CatalogPage {
   protected readonly status = signal<StatusFilter>('todos');
   protected readonly statusFilters = STATUS_FILTERS;
 
-  protected readonly newCategory = signal('');
-  protected readonly editingCategory = signal<number | undefined>(undefined);
-  protected readonly categoryDraft = signal('');
-  protected readonly confirming = signal<Pending>(undefined);
-  protected readonly busy = signal<Pending | 'new-category'>(undefined);
+  protected readonly confirmingProduct = signal<number | undefined>(undefined);
+  protected readonly busyProduct = signal<number | undefined>(undefined);
 
   protected readonly editing = signal<CatalogProduct | undefined>(undefined);
   protected readonly creating = signal(false);
@@ -113,80 +109,26 @@ export class CatalogPage {
 
   // ---------------------------------------------------------------- Categorías
 
-  protected async addCategory(event: Event): Promise<void> {
-    event.preventDefault();
-    const nombre = this.newCategory().trim();
-    if (!nombre) return;
-    this.busy.set('new-category');
-    try {
-      const created = await this.api.createCategory(nombre, this.branch.creationBranch());
-      this.categories.update((list) => sortByName([...list, created]));
-      this.newCategory.set('');
-      this.toast.success(`Categoría "${created.nombre}" creada.`);
-    } catch (e) {
-      this.toast.error(errorMessage(e));
-    } finally {
-      this.busy.set(undefined);
-    }
+  protected onCategoryCreated(category: Category): void {
+    this.categories.update((list) => sortByName([...list, category]));
   }
 
-  protected startRename(category: Category): void {
-    this.editingCategory.set(category.id);
-    this.categoryDraft.set(category.nombre);
+  protected onCategoryRenamed(category: Category): void {
+    this.categories.update((list) =>
+      sortByName(list.map((c) => (c.id === category.id ? category : c))),
+    );
   }
 
-  protected async saveRename(category: Category): Promise<void> {
-    if (this.editingCategory() !== category.id) return;
-    const nombre = this.categoryDraft().trim();
-    if (!nombre || nombre === category.nombre) {
-      this.editingCategory.set(undefined);
-      return;
-    }
-    this.busy.set({ kind: 'category', id: category.id });
-    try {
-      const updated = await this.api.renameCategory(category.id, nombre);
-      this.categories.update((list) =>
-        sortByName(list.map((c) => (c.id === category.id ? { ...c, nombre: updated.nombre } : c))),
-      );
-      this.editingCategory.set(undefined);
-      this.toast.success('Categoría renombrada.');
-    } catch (e) {
-      this.toast.error(errorMessage(e));
-    } finally {
-      this.busy.set(undefined);
-    }
-  }
-
-  protected onRenameKey(event: KeyboardEvent, category: Category): void {
-    if (event.key === 'Enter') {
-      event.preventDefault();
-      void this.saveRename(category);
-    } else if (event.key === 'Escape') {
-      event.preventDefault();
-      this.editingCategory.set(undefined);
-    }
-  }
-
-  protected async deleteCategory(category: Category): Promise<void> {
-    this.confirming.set(undefined);
-    this.busy.set({ kind: 'category', id: category.id });
-    try {
-      await this.api.deleteCategory(category.id);
-      this.categories.update((list) => list.filter((c) => c.id !== category.id));
-      if (this.categoryId() === category.id) this.categoryId.set(null);
-      this.toast.success(`Categoría "${category.nombre}" eliminada.`);
-    } catch (e) {
-      this.toast.error(errorMessage(e));
-    } finally {
-      this.busy.set(undefined);
-    }
+  protected onCategoryDeleted(category: Category): void {
+    this.categories.update((list) => list.filter((c) => c.id !== category.id));
+    if (this.categoryId() === category.id) this.categoryId.set(null);
   }
 
   // ----------------------------------------------------------------- Productos
 
   protected async toggleStatus(product: CatalogProduct): Promise<void> {
     const estado = product.estado === 'disponible' ? 'no disponible' : 'disponible';
-    this.busy.set({ kind: 'product', id: product.id });
+    this.busyProduct.set(product.id);
     try {
       const updated = await this.api.updateProduct(product.id, { estado });
       this.replaceProduct({ ...product, ...updated, categoria: product.categoria });
@@ -194,13 +136,13 @@ export class CatalogPage {
     } catch (e) {
       this.toast.error(errorMessage(e));
     } finally {
-      this.busy.set(undefined);
+      this.busyProduct.set(undefined);
     }
   }
 
   protected async deleteProduct(product: CatalogProduct): Promise<void> {
-    this.confirming.set(undefined);
-    this.busy.set({ kind: 'product', id: product.id });
+    this.confirmingProduct.set(undefined);
+    this.busyProduct.set(product.id);
     try {
       await this.api.deleteProduct(product.id);
       this.products.update((list) => list.filter((p) => p.id !== product.id));
@@ -208,7 +150,7 @@ export class CatalogPage {
     } catch (e) {
       this.toast.error(errorMessage(e));
     } finally {
-      this.busy.set(undefined);
+      this.busyProduct.set(undefined);
     }
   }
 
@@ -217,16 +159,6 @@ export class CatalogPage {
     if (exists) this.replaceProduct(product);
     else this.products.update((list) => sortByName([...list, product]));
     this.toast.success(exists ? 'Producto actualizado.' : `Producto "${product.nombre}" creado.`);
-  }
-
-  protected isBusy(kind: 'category' | 'product', id: number): boolean {
-    const b = this.busy();
-    return typeof b === 'object' && b.kind === kind && b.id === id;
-  }
-
-  protected isConfirming(kind: 'category' | 'product', id: number): boolean {
-    const c = this.confirming();
-    return !!c && c.kind === kind && c.id === id;
   }
 
   private replaceProduct(product: CatalogProduct): void {

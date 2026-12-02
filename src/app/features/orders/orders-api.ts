@@ -1,4 +1,4 @@
-import { HttpClient, HttpParams } from '@angular/common/http';
+import { HttpClient, HttpErrorResponse, HttpParams } from '@angular/common/http';
 import { inject, Injectable } from '@angular/core';
 import { firstValueFrom, Observable } from 'rxjs';
 import { API_BASE_URL, ApiResponse } from '../../core/api/api';
@@ -135,12 +135,17 @@ export class OrdersApi {
     return data(this.http.get<ApiResponse<Product[]>>(`${this.baseUrl}/productos`, { params }));
   }
 
-  /** Busca un cliente por identificación o correo exactos (RF-44). 404 si no existe. */
-  findClient(query: string): Promise<ClientMatch> {
+  /** Busca un cliente por identificación o correo exactos (RF-44). Devuelve `null` si no existe (404). */
+  async findClient(query: string): Promise<ClientMatch | null> {
     const params = new HttpParams().set('q', query.trim());
-    return data(
-      this.http.get<ApiResponse<ClientMatch>>(`${this.baseUrl}/clientes/buscar`, { params }),
-    );
+    try {
+      return await data(
+        this.http.get<ApiResponse<ClientMatch>>(`${this.baseUrl}/clientes/buscar`, { params }),
+      );
+    } catch (e) {
+      if (e instanceof HttpErrorResponse && e.status === 404) return null;
+      throw e;
+    }
   }
 
   createAssistedOrder(input: AssistedOrderInput): Promise<Order> {

@@ -1,4 +1,3 @@
-import { HttpErrorResponse } from '@angular/common/http';
 import {
   afterNextRender,
   ChangeDetectionStrategy,
@@ -130,13 +129,14 @@ export class ClientsPage {
     this.searchResult.set(undefined);
 
     try {
-      this.searchResult.set(await this.api.searchExact(q));
-    } catch (e) {
-      if (e instanceof HttpErrorResponse && e.status === 404) {
-        this.searchNotFound.set(true);
+      const match = await this.api.searchExact(q);
+      if (match) {
+        this.searchResult.set(match);
       } else {
-        this.searchError.set(errorMessage(e));
+        this.searchNotFound.set(true);
       }
+    } catch (e) {
+      this.searchError.set(errorMessage(e));
     } finally {
       this.searching.set(false);
     }

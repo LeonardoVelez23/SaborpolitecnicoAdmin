@@ -1,4 +1,4 @@
-import { HttpClient, HttpParams } from '@angular/common/http';
+import { HttpClient, HttpErrorResponse, HttpParams } from '@angular/common/http';
 import { inject, Injectable } from '@angular/core';
 import { firstValueFrom, Observable } from 'rxjs';
 import { API_BASE_URL, ApiResponse } from '../../core/api/api';
@@ -65,12 +65,19 @@ export class ClientsApi {
     return data(this.http.get<ApiResponse<AffiliatedClient[]>>(`${this.baseUrl}/clientes`));
   }
 
-  /** Busca un cliente por identificación o correo exactos. Responde 404 sin coincidencia exacta. */
-  searchExact(query: string): Promise<ClientSearchMatch> {
+  /** Busca un cliente por identificación o correo exactos. Devuelve `null` sin coincidencia (404). */
+  async searchExact(query: string): Promise<ClientSearchMatch | null> {
     const params = new HttpParams().set('q', query.trim());
-    return data(
-      this.http.get<ApiResponse<ClientSearchMatch>>(`${this.baseUrl}/clientes/buscar`, { params }),
-    );
+    try {
+      return await data(
+        this.http.get<ApiResponse<ClientSearchMatch>>(`${this.baseUrl}/clientes/buscar`, {
+          params,
+        }),
+      );
+    } catch (e) {
+      if (e instanceof HttpErrorResponse && e.status === 404) return null;
+      throw e;
+    }
   }
 
   /** Bloquea o desbloquea a un cliente en el restaurante (solo afecta esa afiliación). */

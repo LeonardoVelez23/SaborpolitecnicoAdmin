@@ -154,4 +154,37 @@ describe('AssistedOrderDialog', () => {
     const submitBtn = el.querySelector<HTMLButtonElement>('button.btn--primary')!;
     expect(submitBtn.disabled).toBe(true);
   });
+
+  it('muestra aviso de cliente no encontrado ante 404 y el mensaje del backend ante otro error', async () => {
+    const { fixture, el } = await render();
+    const input = el.querySelector<HTMLInputElement>('#cliente-q')!;
+
+    input.value = '9999999999';
+    input.dispatchEvent(new Event('input'));
+    el.querySelector<HTMLFormElement>('form.row')!.dispatchEvent(new Event('submit'));
+    backend
+      .expectOne(`${API}/clientes/buscar?q=9999999999`)
+      .flush(
+        { success: false, message: 'No encontrado' },
+        { status: 404, statusText: 'Not Found' },
+      );
+    await fixture.whenStable();
+
+    expect(el.querySelector('#cliente-q-error')?.textContent).toContain(
+      'No hay un cliente con esa identificación o correo.',
+    );
+
+    input.value = 'error@example.com';
+    input.dispatchEvent(new Event('input'));
+    el.querySelector<HTMLFormElement>('form.row')!.dispatchEvent(new Event('submit'));
+    backend
+      .expectOne(`${API}/clientes/buscar?q=error@example.com`)
+      .flush(
+        { success: false, message: 'Servicio no disponible' },
+        { status: 500, statusText: 'Error' },
+      );
+    await fixture.whenStable();
+
+    expect(el.querySelector('#cliente-q-error')?.textContent).toContain('Servicio no disponible');
+  });
 });

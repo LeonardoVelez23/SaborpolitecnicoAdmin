@@ -1,8 +1,11 @@
 import {
+  BranchDraft,
   draftToSchedule,
   formatCoordinates,
   parseCoordinatePair,
   scheduleToDraft,
+  toBranchCreate,
+  toBranchUpdate,
   toCoordinatePayload,
   validateCoordinatePair,
   validateScheduleDraft,
@@ -98,5 +101,104 @@ describe('branch-rules: horario', () => {
     parsed.days[0].start = '18:00';
     parsed.days[0].end = '08:00';
     expect(validateScheduleDraft(false, parsed.days)).toContain('Lunes');
+  });
+});
+
+describe('branch-rules: payloads de creación y edición', () => {
+  const baseDraft: BranchDraft = {
+    restaurante: '3',
+    nombre: '  Sucursal Norte  ',
+    direccion: '  Av. Amazonas 100  ',
+    telefono: '  099111222  ',
+    payphone_store_id: '  ST-42  ',
+    activa: true,
+    latitud: ' -0.180653 ',
+    longitud: ' -78.467834 ',
+  };
+
+  it('toBranchCreate recorta textos, incluye restaurante_id solo cuando corresponde y omite opcionales vacíos', () => {
+    expect(toBranchCreate(baseDraft, { lunes: [['08:00', '17:00']] }, true)).toEqual({
+      restaurante_id: 3,
+      nombre: 'Sucursal Norte',
+      direccion: 'Av. Amazonas 100',
+      telefono: '099111222',
+      payphone_store_id: 'ST-42',
+      activa: true,
+      horario: { lunes: [['08:00', '17:00']] },
+      latitud: -0.180653,
+      longitud: -78.467834,
+    });
+
+    const minimal = toBranchCreate(
+      {
+        ...baseDraft,
+        telefono: '   ',
+        payphone_store_id: '',
+        activa: false,
+        latitud: '',
+        longitud: '',
+      },
+      null,
+      false,
+    );
+    expect(minimal).toEqual({
+      nombre: 'Sucursal Norte',
+      direccion: 'Av. Amazonas 100',
+      activa: false,
+      horario: null,
+      latitud: null,
+      longitud: null,
+    });
+    expect('restaurante_id' in minimal).toBe(false);
+    expect('telefono' in minimal).toBe(false);
+    expect('payphone_store_id' in minimal).toBe(false);
+  });
+
+  it('toBranchUpdate envía solo teléfono y horario sin fullEdit, y todos los campos con fullEdit', () => {
+    const horario = { martes: [['09:00', '18:00']] as [string, string][] };
+
+    expect(toBranchUpdate(baseDraft, horario, false)).toEqual({
+      telefono: '099111222',
+      horario,
+    });
+
+    expect(toBranchUpdate({ ...baseDraft, telefono: '   ' }, null, false)).toEqual({
+      telefono: null,
+      horario: null,
+    });
+
+    expect(toBranchUpdate(baseDraft, horario, true)).toEqual({
+      nombre: 'Sucursal Norte',
+      direccion: 'Av. Amazonas 100',
+      telefono: '099111222',
+      payphone_store_id: 'ST-42',
+      activa: true,
+      horario,
+      latitud: -0.180653,
+      longitud: -78.467834,
+    });
+
+    expect(
+      toBranchUpdate(
+        {
+          ...baseDraft,
+          telefono: '',
+          payphone_store_id: '  ',
+          latitud: '',
+          longitud: '',
+        },
+        null,
+        true,
+      ),
+    ).toEqual({
+      nombre: 'Sucursal Norte',
+      direccion: 'Av. Amazonas 100',
+      telefono: null,
+      payphone_store_id: null,
+      activa: true,
+      horario: null,
+      latitud: null,
+      longitud: null,
+    });
   });
 });

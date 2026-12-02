@@ -1,4 +1,4 @@
-import { DayKey, Schedule, TimeRange } from './branches-api';
+import { BranchCreateInput, BranchUpdateInput, DayKey, Schedule, TimeRange } from './branches-api';
 
 /** Reglas puras de sucursales: coordenadas y horario (RF-36). */
 
@@ -37,6 +37,17 @@ export interface DayScheduleDraft {
   start: string;
   end: string;
   extraRanges: TimeRange[];
+}
+
+export interface BranchDraft {
+  restaurante: string;
+  nombre: string;
+  direccion: string;
+  telefono: string;
+  payphone_store_id: string;
+  activa: boolean;
+  latitud: string;
+  longitud: string;
 }
 
 /**
@@ -206,4 +217,54 @@ export function draftToSchedule(
     schedule[day.key] = [[day.start, day.end], ...day.extraRanges];
   }
   return schedule;
+}
+
+/** Arma el cuerpo de creación de una sucursal (RF-36). */
+export function toBranchCreate(
+  draft: BranchDraft,
+  horario: Schedule | null,
+  includeRestaurant: boolean,
+): BranchCreateInput {
+  const coords = toCoordinatePayload(draft.latitud, draft.longitud);
+  const telefono = draft.telefono.trim();
+  const storeId = draft.payphone_store_id.trim();
+  return {
+    ...(includeRestaurant ? { restaurante_id: Number(draft.restaurante) } : {}),
+    nombre: draft.nombre.trim(),
+    direccion: draft.direccion.trim(),
+    ...(telefono ? { telefono } : {}),
+    ...(storeId ? { payphone_store_id: storeId } : {}),
+    activa: draft.activa,
+    horario,
+    latitud: coords.latitud,
+    longitud: coords.longitud,
+  };
+}
+
+/**
+ * Arma el cuerpo de actualización de una sucursal (RF-36, RN-24).
+ * Con `fullEdit = false` (admin de sucursal) solo incluye teléfono y horario.
+ */
+export function toBranchUpdate(
+  draft: BranchDraft,
+  horario: Schedule | null,
+  fullEdit: boolean,
+): BranchUpdateInput {
+  if (!fullEdit) {
+    return {
+      telefono: draft.telefono.trim() || null,
+      horario,
+    };
+  }
+  const coords = toCoordinatePayload(draft.latitud, draft.longitud);
+  return {
+    nombre: draft.nombre.trim(),
+    direccion: draft.direccion.trim(),
+    telefono: draft.telefono.trim() || null,
+    payphone_store_id: draft.payphone_store_id.trim() || null,
+    activa: draft.activa,
+    horario,
+    latitud: coords.latitud,
+    longitud: coords.longitud,
+  };
 }

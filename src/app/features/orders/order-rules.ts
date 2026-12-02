@@ -54,28 +54,30 @@ export interface StatusAction {
   readonly permission: Action;
 }
 
+/**
+ * Tabla declarativa de transiciones posibles desde cada estado (OCP: un estado o
+ * transición nueva es una entrada en la tabla, sin `if`/`switch` por rol ni estado).
+ */
+export const ORDER_TRANSITIONS: Record<OrderStatus, readonly StatusAction[]> = {
+  solicitado: [
+    { label: 'Confirmar', to: 'confirmado', permission: 'orders.update' },
+    { label: 'Pasar a preparación', to: 'en preparación', permission: 'orders.update' },
+  ],
+  confirmado: [{ label: 'Iniciar preparación', to: 'en preparación', permission: 'orders.update' }],
+  'en preparación': [{ label: 'Marcar listo', to: 'listo', permission: 'orders.update' }],
+  listo: [{ label: 'Marcar entregado', to: 'entregado', permission: 'orders.deliver' }],
+  entregado: [],
+  cancelado: [],
+};
+
 /** Avances posibles desde cada estado (sin cancelar), en el orden en que se ofrecen. */
-export function nextActions(status: OrderStatus): StatusAction[] {
-  switch (status) {
-    case 'solicitado':
-      return [
-        { label: 'Confirmar', to: 'confirmado', permission: 'orders.update' },
-        { label: 'Pasar a preparación', to: 'en preparación', permission: 'orders.update' },
-      ];
-    case 'confirmado':
-      return [{ label: 'Iniciar preparación', to: 'en preparación', permission: 'orders.update' }];
-    case 'en preparación':
-      return [{ label: 'Marcar listo', to: 'listo', permission: 'orders.update' }];
-    case 'listo':
-      return [{ label: 'Marcar entregado', to: 'entregado', permission: 'orders.deliver' }];
-    default:
-      return [];
-  }
+export function nextActions(status: OrderStatus): readonly StatusAction[] {
+  return ORDER_TRANSITIONS[status];
 }
 
 /** Acciones de avance disponibles para `user` según su permiso (RN-40). */
 export function actionsFor(status: OrderStatus, user: RoleSubject): StatusAction[] {
-  return nextActions(status).filter((action) => can(user, action.permission));
+  return ORDER_TRANSITIONS[status].filter((action) => can(user, action.permission));
 }
 
 /**

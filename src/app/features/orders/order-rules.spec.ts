@@ -4,6 +4,7 @@ import {
   formatElapsed,
   isOrderChargeable,
   nextActions,
+  ORDER_TRANSITIONS,
   referenceRequired,
   todayIn,
   urgency,
@@ -11,7 +12,15 @@ import {
 import { order, payment } from './testing';
 
 describe('reglas del tablero de pedidos', () => {
-  it('ofrece los avances de cada estado y ninguno en los finales', () => {
+  it('ofrece los avances de cada estado desde la tabla de transiciones y ninguno en los finales', () => {
+    expect(Object.keys(ORDER_TRANSITIONS)).toEqual([
+      'solicitado',
+      'confirmado',
+      'en preparación',
+      'listo',
+      'entregado',
+      'cancelado',
+    ]);
     expect(nextActions('solicitado').map((a) => a.to)).toEqual(['confirmado', 'en preparación']);
     expect(nextActions('confirmado').map((a) => a.to)).toEqual(['en preparación']);
     expect(nextActions('en preparación').map((a) => a.to)).toEqual(['listo']);
