@@ -1,0 +1,230 @@
+import {
+  afterNextRender,
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  ElementRef,
+  inject,
+  Injector,
+  signal,
+} from '@angular/core';
+import { errorMessage } from '../../core/api/api';
+import { can, CARGO_ADMIN_RESTAURANTE } from '../../core/auth/roles';
+import { SessionStore } from '../../core/auth/session-store';
+import { ToastService } from '../../core/ui/toast.service';
+import { BranchDialog } from '../branches/branch-dialog';
+import { BranchesApi, ManagedBranch } from '../branches/branches-api';
+import { EmployeeDialog } from '../users/employee-dialog';
+import { Employee } from '../users/users-api';
+import { formatEmployeeName } from '../users/users-rules';
+import { RestaurantDialog } from './restaurant-dialog';
+import { RestaurantStatusDialog } from './restaurant-status-dialog';
+import { Restaurant, RestaurantsApi } from './restaurants-api';
+import {
+  BranchCountSummary,
+  countBranchesByRestaurant,
+  filterRestaurants,
+  formatBranchCount,
+  RESTAURANT_STATUS_FILTERS,
+  RESTAURANT_STATUS_LABELS,
+  RestaurantStatusFilter,
+  sortRestaurants,
+} from './restaurants-rules';
+
+/** Gestión de restaurantes de la plataforma, exclusiva del superadmin (RF-35, RN-22, RN-24). */
+@Component({
+  selector: 'sh-restaurants-page',
+  imports: [RestaurantDialog, RestaurantStatusDialog, BranchDialog, EmployeeDialog],
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  templateUrl: './restaurants-page.html',
+  styleUrl: './restaurants-page.css',
+})
+export class RestaurantsPage {
+  private readonly api = inject(RestaurantsApi);
+  private readonly branchesApi = inject(BranchesApi);
+  private readonly session = inject(SessionStore);
+  private readonly toast = inject(ToastService);
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
+  private readonly injector = inject(Injector);
+
+  private dialogOpener: { trigger: HTMLElement | null; actionKey: string } | undefined;
+
+  protected readonly user = computed(() => this.session.user());
+  protected readonly canManage = computed(() => can(this.user(), 'restaurants.manage'));
+
+  protected readonly restaurants = signal<Restaurant[]>([]);
+  protected readonly branches = signal<ManagedBranch[]>([]);
+  protected readonly loading = signal(false);
+  protected readonly loaded = signal(false);
+  protected readonly error = signal<string | undefined>(undefined);
+
+  protected readonly searchText = signal('');
+  protected readonly statusFilter = signal<RestaurantStatusFilter>('todos');
+  protected readonly statusFilters = RESTAURANT_STATUS_FILTERS;
+  protected readonly statusLabels = RESTAURANT_STATUS_LABELS;
+  protected readonly adminRestauranteCargo = CARGO_ADMIN_RESTAURANTE;
+
+  protected readonly creating = signal(false);
+  protected readonly editing = signal<Restaurant | undefined>(undefined);
+  protected readonly togglingStatus = signal<Restaurant | undefined>(undefined);
+  protected readonly addingBranchFor = signal<Restaurant | undefined>(undefined);
+  protected readonly creatingAdminFor = signal<Restaurant | undefined>(undefined);
+
+  protected readonly branchCounts = computed(() => countBranchesByRestaurant(this.branches()));
+
+  protected readonly filtered = computed(() =>
+    filterRestaurants(this.restaurants(), {
+      text: this.searchText(),
+      status: this.statusFilter(),
+    }),
+  );
+
+  protected readonly activeCount = computed(
+    () => this.restaurants().filter((r) => r.estado === 'activo').length,
+  );
+  protected readonly suspendedCount = computed(
+    () => this.restaurants().filter((r) => r.estado === 'suspendido').length,
+  );
+  protected readonly hasActiveFilters = computed(
+    () => this.searchText().trim().length > 0 || this.statusFilter() !== 'todos',
+  );
+
+  protected readonly formatBranchCount = formatBranchCount;
+
+  constructor() {
+    if (!this.canManage()) return;
+    void this.load();
+  }
+
+  protected async load(): Promise<void> {
+    if (!this.canManage()) return;
+    this.loading.set(true);
+    try {
+      const [restaurants, branches] = await Promise.all([
+        this.api.list(),
+        this.branchesApi.list(),
+      ]);
+      this.restaurants.set(sortRestaurants(restaurants));
+      this.branches.set(branches);
+      this.error.set(undefined);
+      this.loaded.set(true);
+    } catch (e) {
+      this.error.set(errorMessage(e));
+    } finally {
+      this.loading.set(false);
+    }
+  }
+
+  protected clearFilters(): void {
+    this.searchText.set('');
+    this.statusFilter.set('todos');
+  }
+
+  protected branchSummaryFor(restaurantId: number): BranchCountSummary {
+    return this.branchCounts().get(restaurantId) ?? { total: 0, active: 0 };
+  }
+
+  protected openCreate(trigger?: EventTarget | null): void {
+    if (!this.canManage()) return;
+    this.rememberOpener('create', trigger);
+    this.creating.set(true);
+  }
+
+  protected openEdit(restaurant: Restaurant, trigger?: EventTarget | null): void {
+    if (!this.canManage()) return;
+    this.rememberOpener(`edit-${restaurant.id}`, trigger);
+    this.editing.set(restaurant);
+  }
+
+  protected openStatusDialog(restaurant: Restaurant, trigger?: EventTarget | null): void {
+    if (!this.canManage()) return;
+    this.rememberOpener(`status-${restaurant.id}`, trigger);
+    this.togglingStatus.set(restaurant);
+  }
+
+  protected openAddBranch(restaurant: Restaurant, trigger?: EventTarget | null): void {
+    if (!this.canManage()) return;
+    this.rememberOpener(`branch-${restaurant.id}`, trigger);
+    this.addingBranchFor.set(restaurant);
+  }
+
+  protected openCreateAdmin(restaurant: Restaurant, trigger?: EventTarget | null): void {
+    if (!this.canManage()) return;
+    this.rememberOpener(`admin-${restaurant.id}`, trigger);
+    this.creatingAdminFor.set(restaurant);
+  }
+
+  protected onRestaurantSaved(saved: Restaurant): void {
+    const existed = this.restaurants().some((r) => r.id === saved.id);
+    if (existed) {
+      this.restaurants.update((list) =>
+        sortRestaurants(list.map((r) => (r.id === saved.id ? saved : r))),
+      );
+      this.toast.success(`Restaurante "${saved.nombre}" actualizado.`);
+    } else {
+      this.restaurants.update((list) => sortRestaurants([...list, saved]));
+      this.toast.success(`Restaurante "${saved.nombre}" creado.`);
+    }
+  }
+
+  protected onStatusUpdated(updated: Restaurant): void {
+    this.restaurants.update((list) =>
+      sortRestaurants(list.map((r) => (r.id === updated.id ? updated : r))),
+    );
+    this.toast.success(
+      updated.estado === 'suspendido'
+        ? `Restaurante "${updated.nombre}" suspendido.`
+        : `Restaurante "${updated.nombre}" reactivado.`,
+    );
+  }
+
+  protected onBranchCreated(restaurant: Restaurant, created: ManagedBranch): void {
+    this.branches.update((list) => [...list, created]);
+    this.toast.success(`Sucursal "${created.nombre}" agregada a "${restaurant.nombre}".`);
+  }
+
+  protected onAdminCreated(restaurant: Restaurant, created: Employee): void {
+    this.toast.success(
+      `Administrador "${formatEmployeeName(created)}" creado para "${restaurant.nombre}".`,
+    );
+  }
+
+  protected onDialogClosed(): void {
+    const opener = this.dialogOpener;
+    this.dialogOpener = undefined;
+    this.creating.set(false);
+    this.editing.set(undefined);
+    this.togglingStatus.set(undefined);
+    this.addingBranchFor.set(undefined);
+    this.creatingAdminFor.set(undefined);
+    afterNextRender(
+      () => {
+        if (opener?.trigger?.isConnected) {
+          opener.trigger.focus();
+          return;
+        }
+        const replacement = opener
+          ? this.host.nativeElement.querySelector<HTMLElement>(
+              `[data-restaurant-action="${opener.actionKey}"]`,
+            )
+          : null;
+        if (replacement) {
+          replacement.focus();
+          return;
+        }
+        this.host.nativeElement.querySelector<HTMLElement>('#restaurantes-titulo')?.focus();
+      },
+      { injector: this.injector },
+    );
+  }
+
+  private rememberOpener(actionKey: string, trigger?: EventTarget | null): void {
+    const element =
+      trigger instanceof HTMLElement
+        ? trigger
+        : typeof document !== 'undefined' && document.activeElement instanceof HTMLElement
+          ? document.activeElement
+          : null;
+    this.dialogOpener = { trigger: element, actionKey };
+  }
+}

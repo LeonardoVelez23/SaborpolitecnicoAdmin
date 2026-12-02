@@ -1,0 +1,110 @@
+<dialog
+  #dialog
+  class="dialog"
+  aria-labelledby="restaurante-titulo"
+  (cancel)="onCancel($event)"
+  (close)="closed.emit()"
+>
+  <form novalidate (submit)="onSubmit($event)">
+    <h2 id="restaurante-titulo">
+      {{ isEditing() ? 'Editar restaurante' : 'Nuevo restaurante' }}
+    </h2>
+
+    @if (serverError(); as message) {
+      <p class="banner banner--error" role="alert">{{ message }}</p>
+    }
+
+    <div class="field">
+      <label for="r-nombre">Nombre</label>
+      <input
+        id="r-nombre"
+        type="text"
+        autocomplete="organization"
+        [attr.maxlength]="maxName"
+        [value]="draft().nombre"
+        [disabled]="busy()"
+        [attr.aria-invalid]="!!fieldErrors().nombre"
+        [attr.aria-describedby]="fieldErrors().nombre ? 'r-nombre-error' : null"
+        (input)="setField('nombre', $any($event.target).value)"
+      />
+      @if (fieldErrors().nombre; as err) {
+        <p id="r-nombre-error" class="field__error" role="alert">{{ err }}</p>
+      }
+    </div>
+
+    <div class="grid">
+      <div class="field">
+        <label for="r-ruc">RUC <span class="optional">(opcional)</span></label>
+        <input
+          id="r-ruc"
+          type="text"
+          inputmode="numeric"
+          autocomplete="off"
+          placeholder="1790012345001"
+          [attr.maxlength]="rucLength"
+          [value]="draft().ruc"
+          [disabled]="busy()"
+          [attr.aria-invalid]="!!fieldErrors().ruc"
+          [attr.aria-describedby]="fieldErrors().ruc ? 'r-ruc-ayuda r-ruc-error' : 'r-ruc-ayuda'"
+          (input)="setField('ruc', $any($event.target).value)"
+        />
+        <p id="r-ruc-ayuda" class="optional hint">13 dígitos numéricos, único en la plataforma.</p>
+        @if (fieldErrors().ruc; as err) {
+          <p id="r-ruc-error" class="field__error" role="alert">{{ err }}</p>
+        }
+      </div>
+
+      <div class="field">
+        <label for="r-telefono">Teléfono <span class="optional">(opcional)</span></label>
+        <input
+          id="r-telefono"
+          type="tel"
+          autocomplete="tel"
+          [attr.maxlength]="maxPhone"
+          [value]="draft().telefono"
+          [disabled]="busy()"
+          [attr.aria-invalid]="!!fieldErrors().telefono"
+          [attr.aria-describedby]="fieldErrors().telefono ? 'r-telefono-error' : null"
+          (input)="setField('telefono', $any($event.target).value)"
+        />
+        @if (fieldErrors().telefono; as err) {
+          <p id="r-telefono-error" class="field__error" role="alert">{{ err }}</p>
+        }
+      </div>
+    </div>
+
+    <div class="field">
+      <label for="r-correo">Correo electrónico <span class="optional">(opcional)</span></label>
+      <input
+        id="r-correo"
+        type="email"
+        autocomplete="email"
+        [attr.maxlength]="maxEmail"
+        [value]="draft().correo_electronico"
+        [disabled]="busy()"
+        [attr.aria-invalid]="!!fieldErrors().correo_electronico"
+        [attr.aria-describedby]="fieldErrors().correo_electronico ? 'r-correo-error' : null"
+        (input)="setField('correo_electronico', $any($event.target).value)"
+      />
+      @if (fieldErrors().correo_electronico; as err) {
+        <p id="r-correo-error" class="field__error" role="alert">{{ err }}</p>
+      }
+    </div>
+
+    @if (!isEditing()) {
+      <p class="dialog-note">
+        Después de crear el restaurante podrás agregar su primera sucursal y crear su administrador
+        desde la lista.
+      </p>
+    }
+
+    <div class="dialog__actions">
+      <button type="button" class="btn btn--ghost" [disabled]="busy()" (click)="close()">
+        Cancelar
+      </button>
+      <button type="submit" class="btn btn--primary" [disabled]="busy()" [attr.aria-busy]="busy()">
+        {{ busy() ? 'Guardando…' : isEditing() ? 'Guardar cambios' : 'Crear restaurante' }}
+      </button>
+    </div>
+  </form>
+</dialog>

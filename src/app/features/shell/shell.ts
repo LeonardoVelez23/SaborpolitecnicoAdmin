@@ -27,10 +27,7 @@ export class Shell {
   private readonly route = inject(ActivatedRoute);
 
   protected readonly user = this.session.user;
-  protected readonly menu = computed(() => {
-    const role = this.session.role();
-    return role ? menuFor(role) : [];
-  });
+  protected readonly menu = computed(() => menuFor(this.session.user()));
   protected readonly profileItem = PROFILE_ITEM;
   protected readonly roleLabel = computed(() => {
     const role = this.session.role();

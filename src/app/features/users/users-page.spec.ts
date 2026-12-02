@@ -353,6 +353,13 @@ describe('UsersPage', () => {
     el.querySelector<HTMLButtonElement>('[data-user-action="create"]')!.click();
     await fixture.whenStable();
 
+    // Ni siquiera el superadmin ve superadmin como cargo asignable
+    const cargoValues = [...el.querySelectorAll<HTMLOptionElement>('#u-cargo option')].map(
+      (o) => o.value,
+    );
+    expect(cargoValues).toContain('admin_restaurante');
+    expect(cargoValues).not.toContain('superadmin');
+
     type(el, '#u-nombres', 'Luis');
     type(el, '#u-apellidos', 'Paredes');
     type(el, '#u-identificacion', '1799887766');

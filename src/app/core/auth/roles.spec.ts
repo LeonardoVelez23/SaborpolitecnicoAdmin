@@ -19,7 +19,7 @@ import { staffUser } from './testing';
 const paths = (rol: Parameters<typeof menuFor>[0]) => menuFor(rol).map((item) => item.path);
 
 describe('roles y menú (RNF-14)', () => {
-  it('el admin ve todo el menú', () => {
+  it('el admin de sucursal o restaurante ve su menú, sin Restaurantes', () => {
     expect(paths('admin')).toEqual([
       '/dashboard',
       '/pedidos',
@@ -30,6 +30,34 @@ describe('roles y menú (RNF-14)', () => {
       '/sucursales',
       '/usuarios',
     ]);
+    expect(
+      paths(staffUser({ rol: 'admin', cargo: 'admin_restaurante', restaurante_id: 1, sucursal_id: null })),
+    ).not.toContain('/restaurantes');
+    expect(
+      paths(staffUser({ rol: 'admin', cargo: 'admin', restaurante_id: 1, sucursal_id: 1 })),
+    ).not.toContain('/restaurantes');
+  });
+
+  it('solo el superadmin ve Restaurantes en el menú', () => {
+    const superadmin = staffUser({
+      rol: 'admin',
+      cargo: 'superadmin',
+      restaurante_id: null,
+      sucursal_id: null,
+    });
+    expect(paths(superadmin)).toEqual([
+      '/dashboard',
+      '/pedidos',
+      '/mesas',
+      '/historial',
+      '/productos',
+      '/clientes',
+      '/restaurantes',
+      '/sucursales',
+      '/usuarios',
+    ]);
+    expect(paths(null)).toEqual([]);
+    expect(paths(undefined)).toEqual([]);
   });
 
   it('cajero y empleado ven gestión, mesas y clientes, pero no sucursales ni usuarios', () => {

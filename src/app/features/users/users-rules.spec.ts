@@ -78,11 +78,16 @@ describe('users-rules — alcance y cargos asignables (RN-24)', () => {
     expect(canAssignCargo(RESTAURANT_ADMIN, 'superadmin')).toBe(false);
   });
 
-  it('superadmin puede asignar cualquier cargo, incluido superadmin', () => {
+  it('superadmin puede asignar cargos hasta admin_restaurante, pero NUNCA superadmin', () => {
     const values = assignableCargosFor(SUPERADMIN).map((c) => c.value);
     expect(values).toContain('admin_restaurante');
-    expect(values).toContain('superadmin');
-    expect(canAssignCargo(SUPERADMIN, 'superadmin')).toBe(true);
+    expect(values).not.toContain('superadmin');
+    expect(assignableCargosFor(SUPERADMIN, 'superadmin').map((c) => c.value)).not.toContain(
+      'superadmin',
+    );
+    expect(canAssignCargo(SUPERADMIN, 'superadmin')).toBe(false);
+    expect(canAssignCargo(SUPERADMIN, '  SUPERADMIN ')).toBe(false);
+    expect(canAssignCargo(SUPERADMIN, 'admin_restaurante')).toBe(true);
   });
 
   it('un no-admin no puede asignar ningún cargo ni editar o eliminar empleados', () => {
@@ -158,12 +163,20 @@ describe('validación, transformación, filtros y errores del servidor', () => {
     );
     expect(missingRest.restaurante_id).toBeTruthy();
 
-    // admin de sucursal intentando asignar superadmin falla RN-24
+    // admin de sucursal intentando asignar admin_restaurante falla RN-24
     const escalation = validateEmployeeDraft(
-      { ...VALID_DRAFT, cargo: 'superadmin' },
+      { ...VALID_DRAFT, cargo: 'admin_restaurante' },
       { actor: BRANCH_ADMIN, mode: 'create', allowPasswordChange: true },
     );
     expect(escalation.cargo).toContain('más alcance');
+
+    // nadie (ni siquiera superadmin) puede asignar superadmin desde el panel
+    const reserved = validateEmployeeDraft(
+      { ...VALID_DRAFT, cargo: 'superadmin' },
+      { actor: SUPERADMIN, mode: 'create', allowPasswordChange: true },
+    );
+    expect(reserved.cargo).toContain('superadmin');
+    expect(canDeleteEmployee(SUPERADMIN, { id: 99, cargo: 'superadmin' })).toBe(false);
   });
 
   it('en edición permite contraseña vacía, pero si se escribe exige la política', () => {

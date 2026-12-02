@@ -1,0 +1,55 @@
+<dialog
+  #dialog
+  class="dialog"
+  aria-labelledby="estado-restaurante-titulo"
+  aria-describedby="estado-restaurante-descripcion"
+  (cancel)="onCancel($event)"
+  (close)="closed.emit()"
+>
+  <form novalidate (submit)="onConfirm($event)">
+    <h2 id="estado-restaurante-titulo">
+      {{ isSuspending() ? 'Suspender restaurante' : 'Reactivar restaurante' }}
+    </h2>
+
+    @if (isSuspending()) {
+      <p id="estado-restaurante-descripcion" class="dialog__copy">
+        ¿Deseas suspender <strong>{{ restaurant().nombre }}</strong>? Un restaurante suspendido no
+        recibe pedidos en ninguna de sus sucursales ni aparece disponible en la app para clientes
+        hasta que vuelva a activarse.
+      </p>
+      @if (branchCount() > 0) {
+        <p class="status-impact" role="note">
+          Esta acción pausará la recepción de pedidos en
+          {{ branchCount() === 1 ? '1 sucursal' : branchCount() + ' sucursales' }} del restaurante.
+        </p>
+      }
+    } @else {
+      <p id="estado-restaurante-descripcion" class="dialog__copy">
+        ¿Deseas reactivar <strong>{{ restaurant().nombre }}</strong>? Sus sucursales activas
+        volverán a recibir pedidos dentro de su horario de atención.
+      </p>
+    }
+
+    @if (error(); as message) {
+      <p class="banner banner--error" role="alert">{{ message }}</p>
+    }
+
+    <div class="dialog__actions">
+      <button type="button" class="btn btn--ghost" [disabled]="busy()" (click)="close()">
+        Cancelar
+      </button>
+      <button
+        type="submit"
+        [class]="isSuspending() ? 'btn btn--danger' : 'btn btn--primary'"
+        [disabled]="busy()"
+        [attr.aria-busy]="busy()"
+      >
+        @if (isSuspending()) {
+          {{ busy() ? 'Suspendiendo…' : 'Confirmar suspensión' }}
+        } @else {
+          {{ busy() ? 'Reactivando…' : 'Confirmar reactivación' }}
+        }
+      </button>
+    </div>
+  </form>
+</dialog>

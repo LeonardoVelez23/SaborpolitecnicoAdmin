@@ -185,6 +185,8 @@ export interface MenuItem {
   readonly path: string;
   readonly label: string;
   readonly roles: readonly StaffRole[];
+  /** Permiso adicional (incluye alcance) evaluado con `can`; si se omite basta `roles`. */
+  readonly permission?: Action;
 }
 
 /** Menú del panel. Debe coincidir con los permisos de la API (RNF-14). */
@@ -195,14 +197,26 @@ export const MENU: readonly MenuItem[] = [
   { path: '/historial', label: 'Historial', roles: GESTION },
   { path: '/productos', label: 'Productos', roles: GESTION },
   { path: '/clientes', label: 'Clientes', roles: CLIENTES_ROLES },
+  {
+    path: '/restaurantes',
+    label: 'Restaurantes',
+    roles: ADMIN_ROLES,
+    permission: 'restaurants.manage',
+  },
   { path: '/sucursales', label: 'Sucursales', roles: ADMIN_ROLES },
   { path: '/usuarios', label: 'Usuarios', roles: ADMIN_ROLES },
 ];
 
 export const PROFILE_ITEM: MenuItem = { path: '/perfil', label: 'Mi perfil', roles: STAFF_ROLES };
 
-export function menuFor(rol: StaffRole): MenuItem[] {
-  return MENU.filter((item) => item.roles.includes(rol));
+/** Entradas del menú visibles para un rol o usuario con alcance (RNF-14, RN-21). */
+export function menuFor(subject: StaffRole | RoleSubject | null | undefined): MenuItem[] {
+  if (!subject) return [];
+  const user: RoleSubject = typeof subject === 'string' ? { rol: subject } : subject;
+  if (!isStaffRole(user.rol)) return [];
+  return MENU.filter((item) =>
+    item.permission ? can(user, item.permission) : item.roles.includes(user.rol),
+  );
 }
 
 /** Pantalla de inicio de cada rol. */

@@ -41,7 +41,7 @@ src/app/
 ```
 
 - **Sesión**: JWT del personal (8 h fijas) en `sessionStorage`; se cierra al vencer, ante un 401 o con "Salir".
-- **Roles y menú** (`core/auth/roles.ts`): deben coincidir con los permisos de la API (RNF-14). Inicio: `/dashboard` para admin, empleado y cajero; `/pedidos` para cocinero y mesero.
+- **Roles y menú** (`core/auth/roles.ts`): deben coincidir con los permisos de la API (RNF-14). Es solo un espejo de interfaz del control de acceso del backend (`PERMISSIONS`, `can` y `scopeOf` ocultan opciones según rol y alcance); la autoridad es la API, que decide en cada petición (DERCAS 7.4). Inicio: `/dashboard` para admin, empleado y cajero; `/pedidos` para cocinero y mesero.
 - **Estilos**: tokens de marca en `src/styles.css` (`--sh-*`, paleta 60/30/10 de la app, claro y oscuro). No usar colores sueltos en los componentes. Diseño en `docs/design/`.
 - **Formularios**: Signal Forms (`@angular/forms/signals`).
 

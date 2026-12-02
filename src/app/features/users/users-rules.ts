@@ -97,15 +97,26 @@ export const SCOPE_LABELS: Readonly<Record<AccessScope, string>> = {
   none: 'Sin alcance',
 };
 
+/** Cargos reservados del servidor: nunca se ofrecen como asignables ni se quitan desde la API. */
+export const RESERVED_CARGOS: readonly string[] = [CARGO_SUPERADMIN];
+
+/** Indica si `cargo` está reservado al servidor (p. ej. `superadmin`). */
+export function isReservedCargo(cargo: string | null | undefined): boolean {
+  const normalized = cargo?.trim().toLowerCase() ?? '';
+  return normalized.length > 0 && RESERVED_CARGOS.includes(normalized);
+}
+
 /**
- * ¿Puede `actor` asignar `cargo` según RN-24?
- * Exige `employees.manage` y que el alcance del cargo no supere el propio.
+ * ¿Puede `actor` asignar `cargo` según RN-24 y la regla de cargos reservados?
+ * Exige `employees.manage`, que el cargo no sea reservado (`superadmin`) y que
+ * el alcance del cargo no supere el propio.
  */
 export function canAssignCargo(
   actor: RoleSubject | null | undefined,
   cargo: string | null | undefined,
 ): boolean {
   if (!can(actor, 'employees.manage')) return false;
+  if (isReservedCargo(cargo)) return false;
   return SCOPE_RANK[scopeOfCargo(cargo)] <= SCOPE_RANK[scopeOf(actor)];
 }
 
@@ -171,12 +182,12 @@ export function canEditEmployee(
   return SCOPE_RANK[scopeOfCargo(target.cargo)] <= SCOPE_RANK[scopeOf(actor)];
 }
 
-/** `actor` puede eliminar `target`, excepto a sí mismo (evita bloquear la propia sesión). */
+/** `actor` puede eliminar `target`, excepto a sí mismo o a un cargo reservado (`superadmin`). */
 export function canDeleteEmployee(
   actor: ActorSubject | null | undefined,
   target: Pick<Employee, 'id' | 'cargo'>,
 ): boolean {
-  return canEditEmployee(actor, target) && actor?.id !== target.id;
+  return canEditEmployee(actor, target) && actor?.id !== target.id && !isReservedCargo(target.cargo);
 }
 
 /** El administrador puede cambiar la contraseña de otro sin OTP; la suya requiere OTP en Perfil. */
@@ -315,6 +326,8 @@ export interface EmployeeValidationContext {
   readonly actor: ActorSubject | null | undefined;
   readonly mode: 'create' | 'edit';
   readonly allowPasswordChange: boolean;
+  /** Cargo actual del empleado al editar (permite conservar un cargo reservado sin modificarlo). */
+  readonly currentCargo?: string | null;
 }
 
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -347,8 +360,19 @@ export function validateEmployeeDraft(
   if (telefono.length > 20) errors.telefono = 'Máximo 20 caracteres.';
   if (turno.length > 50) errors.turno_trabajo = 'Máximo 50 caracteres.';
 
-  if (!draft.cargo.trim()) {
+  const keepingReservedCargo =
+    context.mode === 'edit' &&
+    isReservedCargo(context.currentCargo) &&
+    draft.cargo.trim().toLowerCase() === context.currentCargo!.trim().toLowerCase();
+
+  if (keepingReservedCargo) {
+    // El cargo reservado (superadmin) se mantiene intacto; solo se editan datos de contacto.
+  } else if (context.mode === 'edit' && isReservedCargo(context.currentCargo)) {
+    errors.cargo = 'El cargo superadmin solo se cambia desde el servidor.';
+  } else if (!draft.cargo.trim()) {
     errors.cargo = 'Elige un cargo.';
+  } else if (isReservedCargo(draft.cargo)) {
+    errors.cargo = 'El cargo superadmin solo se asigna desde el servidor.';
   } else if (!canAssignCargo(context.actor, draft.cargo)) {
     errors.cargo = 'No puedes asignar un cargo con más alcance que el tuyo.';
   }
@@ -407,15 +431,19 @@ export function toEmployeeUpdateInput(
   draft: EmployeeDraft,
   actor: ActorSubject | null | undefined,
   allowPasswordChange: boolean,
+  currentCargo?: string | null,
 ): EmployeeUpdateInput {
   const location = targetLocationMode(actor, draft.cargo);
+  const keepReserved =
+    isReservedCargo(currentCargo) &&
+    draft.cargo.trim().toLowerCase() === currentCargo!.trim().toLowerCase();
   const input: EmployeeUpdateInput = {
     identificacion: draft.identificacion.trim(),
     nombres: draft.nombres.trim(),
     apellidos: draft.apellidos.trim(),
     correo_electronico: draft.correo_electronico.trim().toLowerCase(),
     telefono: draft.telefono.trim() || null,
-    cargo: draft.cargo.trim() || null,
+    ...(keepReserved ? {} : { cargo: draft.cargo.trim() || null }),
     turno_trabajo: draft.turno_trabajo.trim() || null,
   };
 
@@ -466,7 +494,7 @@ export function mapEmployeeServerError(error: unknown): MappedServerError {
     if (normalized.includes('restaurante')) fieldErrors.restaurante_id = banner;
   }
 
-  if (error.status === 403 && normalized.includes('cargo')) {
+  if (error.status === 403 && (normalized.includes('cargo') || normalized.includes('superadmin'))) {
     fieldErrors.cargo = banner;
   }
 

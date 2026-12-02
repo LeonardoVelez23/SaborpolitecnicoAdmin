@@ -17,11 +17,15 @@ import { BranchOption } from '../../core/branches/branch-directory-api';
 import { Employee, RestaurantOption, UsersApi } from './users-api';
 import {
   assignableCargosFor,
+  canAssignCargo,
   canResetEmployeePassword,
+  cargoLabel,
   EmployeeDraft,
   EmployeeField,
   EmployeeFieldErrors,
+  isReservedCargo,
   mapEmployeeServerError,
+  scopeLabelForCargo,
   SHIFT_SUGGESTIONS,
   targetLocationMode,
   toEmployeeCreateInput,
@@ -60,6 +64,10 @@ export class EmployeeDialog {
   readonly branches = input<readonly BranchOption[]>([]);
   readonly restaurants = input<readonly RestaurantOption[]>([]);
   readonly defaultBranchId = input<number | undefined>(undefined);
+  /** Cargo preseleccionado al crear (p. ej. `admin_restaurante` desde Restaurantes). */
+  readonly defaultCargo = input<string | undefined>(undefined);
+  /** Restaurante preseleccionado al crear un `admin_restaurante`. */
+  readonly defaultRestaurantId = input<number | undefined>(undefined);
 
   readonly saved = output<Employee>();
   readonly closed = output<void>();
@@ -73,6 +81,11 @@ export class EmployeeDialog {
   protected readonly shiftSuggestions = SHIFT_SUGGESTIONS;
 
   protected readonly isEditing = computed(() => this.employee() !== undefined);
+  protected readonly isReservedTarget = computed(() => isReservedCargo(this.employee()?.cargo));
+  protected readonly reservedCargoDisplay = computed(() => {
+    const cargo = this.employee()?.cargo;
+    return `${cargoLabel(cargo)} (${scopeLabelForCargo(cargo)})`;
+  });
   protected readonly isSelf = computed(() => {
     const target = this.employee();
     return target !== undefined && target.id === this.actor().id;
@@ -120,7 +133,13 @@ export class EmployeeDialog {
     const mode = this.isEditing() ? 'edit' : 'create';
     const allowPasswordChange = this.canResetPassword();
 
-    const errors = validateEmployeeDraft(this.draft(), { actor, mode, allowPasswordChange });
+    const existing = this.employee();
+    const errors = validateEmployeeDraft(this.draft(), {
+      actor,
+      mode,
+      allowPasswordChange,
+      currentCargo: existing?.cargo,
+    });
     this.fieldErrors.set(errors);
     this.serverError.set(undefined);
     if (Object.keys(errors).length > 0) {
@@ -130,11 +149,10 @@ export class EmployeeDialog {
 
     this.busy.set(true);
     try {
-      const existing = this.employee();
       const result = existing
         ? await this.api.update(
             existing.id,
-            toEmployeeUpdateInput(this.draft(), actor, allowPasswordChange),
+            toEmployeeUpdateInput(this.draft(), actor, allowPasswordChange, existing.cargo),
           )
         : await this.api.create(toEmployeeCreateInput(this.draft(), actor));
 
@@ -182,10 +200,15 @@ export class EmployeeDialog {
 
     const defaultBranch =
       this.defaultBranchId() ?? (branches.length === 1 ? branches[0].id : undefined);
-    const defaultRestaurant = restaurants.length === 1 ? restaurants[0].id : undefined;
+    const defaultRestaurant =
+      this.defaultRestaurantId() ?? (restaurants.length === 1 ? restaurants[0].id : undefined);
+    const presetCargo = this.defaultCargo()?.trim();
+    const initialCargo =
+      presetCargo && canAssignCargo(this.actor(), presetCargo) ? presetCargo : EMPTY_DRAFT.cargo;
 
     this.draft.set({
       ...EMPTY_DRAFT,
+      cargo: initialCargo,
       sucursal_id: defaultBranch ? String(defaultBranch) : '',
       restaurante_id: defaultRestaurant ? String(defaultRestaurant) : '',
     });

@@ -1,0 +1,8 @@
+.dialog-note {
+  margin: 0.25rem 0 0;
+  padding: 0.625rem 0.75rem;
+  border-radius: var(--sh-radius-sm);
+  background: var(--sh-bg-tertiary);
+  color: var(--sh-text-secondary);
+  font-size: 0.875rem;
+}

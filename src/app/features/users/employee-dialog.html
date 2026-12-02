@@ -103,23 +103,36 @@
     <div class="grid">
       <div class="field">
         <label for="u-cargo">Cargo</label>
-        <select
-          id="u-cargo"
-          [value]="draft().cargo"
-          [disabled]="busy()"
-          [attr.aria-invalid]="!!fieldErrors().cargo"
-          [attr.aria-describedby]="fieldErrors().cargo ? 'u-cargo-ayuda u-cargo-error' : 'u-cargo-ayuda'"
-          (change)="setField('cargo', $any($event.target).value)"
-        >
-          @for (opt of cargoOptions(); track opt.value) {
-            <option [value]="opt.value" [selected]="opt.value === draft().cargo">
-              {{ opt.label }} ({{ opt.scopeLabel }})
-            </option>
-          }
-        </select>
-        <p id="u-cargo-ayuda" class="optional hint">
-          Solo se muestran cargos dentro de tu alcance.
-        </p>
+        @if (isReservedTarget()) {
+          <input
+            id="u-cargo"
+            type="text"
+            readonly
+            [value]="reservedCargoDisplay()"
+            aria-describedby="u-cargo-ayuda"
+          />
+          <p id="u-cargo-ayuda" class="optional hint">
+            El cargo superadmin solo se administra desde el servidor.
+          </p>
+        } @else {
+          <select
+            id="u-cargo"
+            [value]="draft().cargo"
+            [disabled]="busy()"
+            [attr.aria-invalid]="!!fieldErrors().cargo"
+            [attr.aria-describedby]="fieldErrors().cargo ? 'u-cargo-ayuda u-cargo-error' : 'u-cargo-ayuda'"
+            (change)="setField('cargo', $any($event.target).value)"
+          >
+            @for (opt of cargoOptions(); track opt.value) {
+              <option [value]="opt.value" [selected]="opt.value === draft().cargo">
+                {{ opt.label }} ({{ opt.scopeLabel }})
+              </option>
+            }
+          </select>
+          <p id="u-cargo-ayuda" class="optional hint">
+            Solo se muestran cargos asignables dentro de tu alcance.
+          </p>
+        }
         @if (fieldErrors().cargo; as err) {
           <p id="u-cargo-error" class="field__error" role="alert">{{ err }}</p>
         }

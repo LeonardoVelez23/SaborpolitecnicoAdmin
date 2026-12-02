@@ -1,0 +1,15 @@
+.dialog__copy {
+  margin: 0 0 0.75rem;
+  color: var(--sh-text-primary);
+}
+
+.status-impact {
+  margin: 0 0 1rem;
+  padding: 0.625rem 0.75rem;
+  border-radius: var(--sh-radius-sm);
+  border: 1px solid var(--sh-warning);
+  background: var(--sh-warning-muted);
+  color: var(--sh-warning);
+  font-size: 0.875rem;
+  font-weight: 500;
+}

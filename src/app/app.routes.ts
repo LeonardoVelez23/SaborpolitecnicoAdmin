@@ -100,6 +100,21 @@ export const routes: Routes = [
         loadComponent: () => import('./features/clients/clients-page').then((m) => m.ClientsPage),
       },
       {
+        path: 'restaurantes',
+        title: 'Restaurantes · SaborHub',
+        canActivate: [roleGuard],
+        data: {
+          roles: ADMIN_ROLES,
+          permission: 'restaurants.manage',
+          title: 'Restaurantes',
+          stage: 'A7',
+          description:
+            'Restaurantes de la plataforma: alta, edición, suspensión y accesos rápidos a sucursales y administradores (RF-35, RN-22, RN-24).',
+        },
+        loadComponent: () =>
+          import('./features/restaurants/restaurants-page').then((m) => m.RestaurantsPage),
+      },
+      {
         path: 'sucursales',
         title: 'Sucursales · SaborHub',
         canActivate: [roleGuard],
