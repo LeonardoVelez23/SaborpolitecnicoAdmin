@@ -15,17 +15,23 @@ const staff = (cargo: string, extra: Partial<BranchSubject> = {}): BranchSubject
 
 describe('branchesInScope (RN-21: nadie ve sucursales de otro restaurante)', () => {
   it('el admin de restaurante solo ve las sucursales de su restaurante', () => {
-    const ids = branchesInScope(branches, staff('admin_restaurante', { restaurante_id: 10 })).map((b) => b.id);
+    const ids = branchesInScope(branches, staff('admin_restaurante', { restaurante_id: 10 })).map(
+      (b) => b.id,
+    );
     expect(ids).toEqual([1, 2]);
   });
 
   it('el admin de otro restaurante no ve las del primero', () => {
-    const ids = branchesInScope(branches, staff('admin_restaurante', { restaurante_id: 20 })).map((b) => b.id);
+    const ids = branchesInScope(branches, staff('admin_restaurante', { restaurante_id: 20 })).map(
+      (b) => b.id,
+    );
     expect(ids).toEqual([3]);
   });
 
   it('el admin de sucursal no tiene selector: solo su propia sucursal', () => {
-    expect(branchesInScope(branches, staff('admin', { restaurante_id: 10, sucursal_id: 1 }))).toEqual([]);
+    expect(
+      branchesInScope(branches, staff('admin', { restaurante_id: 10, sucursal_id: 1 })),
+    ).toEqual([]);
   });
 
   it('el superadmin ve toda la plataforma', () => {
