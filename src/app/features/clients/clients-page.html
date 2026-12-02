@@ -1,0 +1,335 @@
+@if (error(); as message) {
+  <div class="banner banner--error" role="alert">
+    {{ message }}
+    <button type="button" class="link-button" (click)="load()">Reintentar</button>
+  </div>
+}
+
+@if (superadmin()) {
+  <p class="banner banner--info" role="note">
+    Vista de plataforma: se muestran los clientes activos registrados en SaborHub. Para bloquear o
+    desbloquear a un cliente en un restaurante específico, elige el restaurante en el diálogo de
+    confirmación.
+  </p>
+}
+
+<section class="panel search-panel" aria-labelledby="buscar-cliente-titulo">
+  <div class="panel__head">
+    <div>
+      <h2 id="buscar-cliente-titulo">Búsqueda exacta</h2>
+      <p class="subtitle">
+        Consulta un cliente por su identificación o correo exactos sin listar clientes de otros
+        restaurantes.
+      </p>
+    </div>
+  </div>
+
+  <form class="search-form" novalidate (submit)="searchExact($event)">
+    <div class="field">
+      <label for="cliente-busqueda">Identificación o correo exactos</label>
+      <input
+        id="cliente-busqueda"
+        type="search"
+        autocomplete="off"
+        placeholder="Ej. 1712345678 o ana@correo.com"
+        [value]="searchQuery()"
+        [disabled]="searching()"
+        [attr.aria-invalid]="!!searchError()"
+        [attr.aria-describedby]="
+          searchError() ? 'cliente-busqueda-ayuda cliente-busqueda-error' : 'cliente-busqueda-ayuda'
+        "
+        (input)="searchQuery.set($any($event.target).value); searchError.set(undefined)"
+      />
+      <p id="cliente-busqueda-ayuda" class="hint">
+        La afiliación de un cliente al restaurante se crea automáticamente con su primer pedido.
+      </p>
+      @if (searchError(); as msg) {
+        <p id="cliente-busqueda-error" class="field__error" role="alert">{{ msg }}</p>
+      }
+    </div>
+    <div class="search-form__actions">
+      <button
+        type="submit"
+        class="btn btn--primary"
+        [disabled]="searching()"
+        [attr.aria-busy]="searching()"
+      >
+        {{ searching() ? 'Buscando…' : 'Buscar' }}
+      </button>
+      @if (hasSearchState()) {
+        <button
+          type="button"
+          class="btn btn--ghost"
+          [disabled]="searching()"
+          (click)="clearSearch()"
+        >
+          Limpiar
+        </button>
+      }
+    </div>
+  </form>
+
+  <div aria-live="polite">
+    @if (searchNotFound()) {
+      <p class="search-feedback" role="status">
+        No se encontró ningún cliente con esa identificación o correo exactos.
+      </p>
+    }
+
+    @if (searchResult(); as match) {
+      <div class="match-card">
+        <div class="match-card__info">
+          <span class="name">{{ formatClientName(match) }}</span>
+          <div class="match-card__status">
+            @switch (match.afiliacion) {
+              @case ('activo') {
+                <span class="badge badge--on">Afiliado · Activo</span>
+              }
+              @case ('bloqueado') {
+                <span class="badge badge--danger">Bloqueado en este restaurante</span>
+              }
+              @case ('retirado') {
+                <span class="badge badge--off">Retirado</span>
+                <span class="meta">
+                  El cliente retiró su visibilidad; volverá a afiliarse con un nuevo pedido.
+                </span>
+              }
+              @default {
+                @if (superadmin()) {
+                  <span class="badge badge--info">Cuenta registrada</span>
+                } @else {
+                  <span class="badge badge--off">No afiliado</span>
+                  <span class="meta">
+                    Aún no ha pedido en este restaurante (se afiliará con su primer pedido).
+                  </span>
+                }
+              }
+            }
+          </div>
+        </div>
+
+        @if (canBlock()) {
+          <div class="match-card__actions">
+            @if (superadmin()) {
+              <button
+                type="button"
+                class="link-button link-button--danger action-btn"
+                [attr.data-client-action]="'search-' + match.id"
+                [attr.aria-label]="'Bloquear a ' + formatClientName(match) + ' en un restaurante'"
+                (click)="openBlockDialogForMatch(match, true, $event.currentTarget)"
+              >
+                Bloquear
+              </button>
+              <button
+                type="button"
+                class="link-button action-btn"
+                [attr.data-client-action]="'search-' + match.id"
+                [attr.aria-label]="
+                  'Desbloquear a ' + formatClientName(match) + ' en un restaurante'
+                "
+                (click)="openBlockDialogForMatch(match, false, $event.currentTarget)"
+              >
+                Desbloquear
+              </button>
+            } @else if (match.afiliacion === 'activo') {
+              <button
+                type="button"
+                class="link-button link-button--danger action-btn"
+                [attr.data-client-action]="'search-' + match.id"
+                [attr.aria-label]="'Bloquear a ' + formatClientName(match)"
+                (click)="openBlockDialogForMatch(match, true, $event.currentTarget)"
+              >
+                Bloquear
+              </button>
+            } @else if (match.afiliacion === 'bloqueado') {
+              <button
+                type="button"
+                class="link-button action-btn"
+                [attr.data-client-action]="'search-' + match.id"
+                [attr.aria-label]="'Desbloquear a ' + formatClientName(match)"
+                (click)="openBlockDialogForMatch(match, false, $event.currentTarget)"
+              >
+                Desbloquear
+              </button>
+            }
+          </div>
+        }
+      </div>
+    }
+  </div>
+</section>
+
+<section class="panel" aria-labelledby="clientes-titulo">
+  <div class="panel__head">
+    <div>
+      <h2 id="clientes-titulo" tabindex="-1">
+        {{ superadmin() ? 'Clientes de la plataforma' : 'Clientes afiliados' }}
+      </h2>
+      @if (loaded()) {
+        @if (superadmin()) {
+          <p class="subtitle">
+            {{ clients().length }}
+            {{ clients().length === 1 ? 'cliente activo' : 'clientes activos' }}
+          </p>
+        } @else {
+          <p class="subtitle">
+            {{ activeCount() }} {{ activeCount() === 1 ? 'activo' : 'activos' }} ·
+            {{ blockedCount() }} {{ blockedCount() === 1 ? 'bloqueado' : 'bloqueados' }}
+          </p>
+        }
+      }
+    </div>
+    <div class="panel__tools">
+      @if (!superadmin()) {
+        <div class="filter-field">
+          <label for="clientes-estado" class="sr-only">Filtrar por estado</label>
+          <select
+            id="clientes-estado"
+            [value]="statusFilter()"
+            (change)="statusFilter.set($any($event.target).value)"
+          >
+            @for (f of statusFilters; track f.value) {
+              <option [value]="f.value">{{ f.label }}</option>
+            }
+          </select>
+        </div>
+      }
+      <button
+        type="button"
+        class="btn btn--ghost"
+        [disabled]="loading()"
+        [attr.aria-busy]="loading()"
+        (click)="load()"
+      >
+        Actualizar
+      </button>
+    </div>
+  </div>
+
+  @if (loading() && !loaded()) {
+    <p class="empty" role="status">Cargando clientes…</p>
+  } @else if (loaded()) {
+    @if (filtered().length) {
+      <div class="table-wrap">
+        <table>
+          <caption class="sr-only">
+            {{
+              superadmin()
+                ? 'Clientes activos registrados en la plataforma'
+                : 'Clientes afiliados al restaurante'
+            }}
+          </caption>
+          <thead>
+            <tr>
+              <th scope="col">Cliente</th>
+              <th scope="col">Identificación</th>
+              <th scope="col">Fecha de afiliación</th>
+              <th scope="col">Estado</th>
+              @if (canBlock()) {
+                <th scope="col"><span class="sr-only">Acciones</span></th>
+              }
+            </tr>
+          </thead>
+          <tbody>
+            @for (c of filtered(); track c.id) {
+              <tr>
+                <td>
+                  <span class="name">{{ formatClientName(c) }}</span>
+                  @if (c.afiliacion?.estado === 'bloqueado' && c.afiliacion?.motivo_bloqueo) {
+                    <span class="meta">Motivo: {{ c.afiliacion?.motivo_bloqueo }}</span>
+                  }
+                </td>
+                <td class="mono">{{ maskIdentification(c.identificacion) }}</td>
+                <td class="date">{{ formatAffiliationDate(c.afiliacion?.afiliado_en) }}</td>
+                <td>
+                  @if (c.afiliacion; as af) {
+                    <span
+                      [class]="
+                        af.estado === 'bloqueado'
+                          ? 'badge badge--danger'
+                          : af.estado === 'activo'
+                            ? 'badge badge--on'
+                            : 'badge badge--off'
+                      "
+                    >
+                      {{ affiliationLabels[af.estado] }}
+                    </span>
+                  } @else {
+                    <span class="badge badge--off">Por restaurante</span>
+                  }
+                </td>
+                @if (canBlock()) {
+                  <td class="actions">
+                    @if (superadmin()) {
+                      <button
+                        type="button"
+                        class="link-button link-button--danger action-btn"
+                        [attr.data-client-action]="'table-' + c.id"
+                        [attr.aria-label]="
+                          'Bloquear a ' + formatClientName(c) + ' en un restaurante'
+                        "
+                        (click)="openBlockDialog(c, true, $event.currentTarget)"
+                      >
+                        Bloquear
+                      </button>
+                      <button
+                        type="button"
+                        class="link-button action-btn"
+                        [attr.data-client-action]="'table-' + c.id"
+                        [attr.aria-label]="
+                          'Desbloquear a ' + formatClientName(c) + ' en un restaurante'
+                        "
+                        (click)="openBlockDialog(c, false, $event.currentTarget)"
+                      >
+                        Desbloquear
+                      </button>
+                    } @else if (c.afiliacion?.estado === 'bloqueado') {
+                      <button
+                        type="button"
+                        class="link-button action-btn"
+                        [attr.data-client-action]="'table-' + c.id"
+                        [attr.aria-label]="'Desbloquear a ' + formatClientName(c)"
+                        (click)="openBlockDialog(c, false, $event.currentTarget)"
+                      >
+                        Desbloquear
+                      </button>
+                    } @else if (c.afiliacion?.estado === 'activo') {
+                      <button
+                        type="button"
+                        class="link-button link-button--danger action-btn"
+                        [attr.data-client-action]="'table-' + c.id"
+                        [attr.aria-label]="'Bloquear a ' + formatClientName(c)"
+                        (click)="openBlockDialog(c, true, $event.currentTarget)"
+                      >
+                        Bloquear
+                      </button>
+                    }
+                  </td>
+                }
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    } @else if (clients().length) {
+      <p class="empty">No hay clientes con ese filtro.</p>
+    } @else if (superadmin()) {
+      <p class="empty">Aún no hay clientes registrados en la plataforma.</p>
+    } @else {
+      <p class="empty">
+        Aún no hay clientes afiliados a este restaurante. La afiliación se crea automáticamente con
+        su primer pedido.
+      </p>
+    }
+  }
+</section>
+
+@if (dialogTarget(); as target) {
+  <sh-client-block-dialog
+    [target]="target"
+    [needsRestaurant]="superadmin()"
+    [restaurants]="restaurants()"
+    (saved)="onBlockUpdated(target, $event)"
+    (closed)="onDialogClosed()"
+  />
+}

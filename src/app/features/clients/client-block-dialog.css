@@ -1,0 +1,25 @@
+.dialog__copy {
+  margin: 0 0 1rem;
+  color: var(--sh-text-secondary);
+}
+
+.dialog__copy strong {
+  color: var(--sh-text-primary);
+}
+
+.reason-label {
+  display: block;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  color: var(--sh-text-secondary);
+}
+
+.reason-text {
+  margin: 0.25rem 0 0;
+  color: var(--sh-text-primary);
+}
+
+textarea {
+  resize: vertical;
+  min-height: 5rem;
+}

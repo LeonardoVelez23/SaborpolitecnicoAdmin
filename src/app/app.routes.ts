@@ -1,6 +1,6 @@
 import { Routes } from '@angular/router';
 import { authGuard, guestGuard, homeRedirectGuard, roleGuard } from './core/auth/auth.guards';
-import { GESTION, STAFF_ROLES } from './core/auth/roles';
+import { CLIENTES_ROLES, GESTION, STAFF_ROLES } from './core/auth/roles';
 
 const comingSoon = () => import('./features/coming-soon/coming-soon').then((m) => m.ComingSoon);
 
@@ -86,6 +86,19 @@ export const routes: Routes = [
             'Catálogo de la sucursal: categorías y productos con precio, stock, estado e imagen_codigo (RF-09 a RF-11).',
         },
         loadComponent: () => import('./features/catalog/catalog-page').then((m) => m.CatalogPage),
+      },
+      {
+        path: 'clientes',
+        title: 'Clientes · SaborHub',
+        canActivate: [roleGuard],
+        data: {
+          roles: CLIENTES_ROLES,
+          title: 'Clientes',
+          stage: 'A6',
+          description:
+            'Clientes afiliados al restaurante, búsqueda exacta y bloqueo por restaurante (RF-44).',
+        },
+        loadComponent: () => import('./features/clients/clients-page').then((m) => m.ClientsPage),
       },
       {
         path: 'sucursales',

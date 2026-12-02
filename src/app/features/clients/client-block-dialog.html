@@ -1,0 +1,102 @@
+<dialog
+  #dialog
+  class="dialog"
+  aria-labelledby="bloqueo-titulo"
+  aria-describedby="bloqueo-descripcion"
+  (cancel)="onCancel($event)"
+  (close)="closed.emit()"
+>
+  <form novalidate (submit)="onSubmit($event)">
+    <h2 id="bloqueo-titulo">
+      {{ isBlocking() ? 'Bloquear cliente' : 'Desbloquear cliente' }}
+    </h2>
+
+    @if (isBlocking()) {
+      <p id="bloqueo-descripcion" class="dialog__copy">
+        Bloquear a <strong>{{ target().nombre }}</strong> impedirá que realice nuevos pedidos en
+        este restaurante. Su cuenta de SaborHub y sus otros restaurantes no se verán afectados.
+      </p>
+    } @else {
+      <p id="bloqueo-descripcion" class="dialog__copy">
+        ¿Deseas desbloquear a <strong>{{ target().nombre }}</strong>? Podrá volver a hacer pedidos
+        en este restaurante.
+      </p>
+    }
+
+    @if (!isBlocking() && target().motivoActual) {
+      <div class="client" role="note">
+        <span class="reason-label">Motivo actual del bloqueo</span>
+        <p class="reason-text">{{ target().motivoActual }}</p>
+      </div>
+    }
+
+    @if (error(); as message) {
+      <p class="banner banner--error" role="alert">{{ message }}</p>
+    }
+
+    @if (needsRestaurant()) {
+      <div class="field">
+        <label for="b-restaurante">Restaurante</label>
+        <select
+          id="b-restaurante"
+          [value]="restaurantId()"
+          [disabled]="busy()"
+          [attr.aria-invalid]="!!restaurantError()"
+          [attr.aria-describedby]="restaurantError() ? 'b-restaurante-error' : null"
+          (change)="onRestaurantChange($any($event.target).value)"
+        >
+          <option value="">Elige un restaurante</option>
+          @for (r of restaurants(); track r.id) {
+            <option [value]="r.id">{{ r.nombre }}</option>
+          }
+        </select>
+        @if (restaurantError(); as msg) {
+          <p id="b-restaurante-error" class="field__error" role="alert">{{ msg }}</p>
+        }
+      </div>
+    }
+
+    @if (isBlocking()) {
+      <div class="field">
+        <label for="b-motivo">Motivo del bloqueo</label>
+        <textarea
+          id="b-motivo"
+          rows="3"
+          [attr.maxlength]="maxReasonLength"
+          placeholder="Describe brevemente el motivo"
+          [value]="reason()"
+          [disabled]="busy()"
+          [attr.aria-invalid]="!!reasonError()"
+          [attr.aria-describedby]="
+            reasonError() ? 'b-motivo-ayuda b-motivo-error' : 'b-motivo-ayuda'
+          "
+          (input)="onReasonInput($any($event.target).value)"
+        ></textarea>
+        <p id="b-motivo-ayuda" class="optional hint">
+          Obligatorio · {{ reasonLength() }} / {{ maxReasonLength }} caracteres
+        </p>
+        @if (reasonError(); as msg) {
+          <p id="b-motivo-error" class="field__error" role="alert">{{ msg }}</p>
+        }
+      </div>
+    }
+
+    <div class="dialog__actions">
+      <button type="button" class="btn btn--ghost" [disabled]="busy()" (click)="close()">
+        Cancelar
+      </button>
+      <button
+        type="submit"
+        [class]="isBlocking() ? 'btn btn--danger' : 'btn btn--primary'"
+        [disabled]="busy()"
+        [attr.aria-busy]="busy()"
+      >
+        @if (isBlocking()) {
+          {{ busy() ? 'Bloqueando…' : 'Confirmar bloqueo' }}
+        } @else {
+          {{ busy() ? 'Desbloqueando…' : 'Confirmar desbloqueo' }}
+        }
+      </button>
+    </div>
+  </form>
+</dialog>

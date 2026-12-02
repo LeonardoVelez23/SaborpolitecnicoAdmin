@@ -24,6 +24,9 @@ export const ROLE_LABELS: Record<StaffRole, string> = {
 /** Roles con acceso a reportes, historial y catálogo (DERCAS 8.1). */
 export const GESTION: readonly StaffRole[] = ['admin', 'empleado', 'cajero'];
 
+/** Roles con acceso a la consulta de clientes afiliados (RF-44, GET /clientes). */
+export const CLIENTES_ROLES: readonly StaffRole[] = ['admin', 'empleado', 'cajero', 'mesero'];
+
 export interface MenuItem {
   readonly path: string;
   readonly label: string;
@@ -37,6 +40,7 @@ export const MENU: readonly MenuItem[] = [
   { path: '/mesas', label: 'Mesas', roles: GESTION },
   { path: '/historial', label: 'Historial', roles: GESTION },
   { path: '/productos', label: 'Productos', roles: GESTION },
+  { path: '/clientes', label: 'Clientes', roles: CLIENTES_ROLES },
   { path: '/sucursales', label: 'Sucursales', roles: ['admin'] },
   { path: '/usuarios', label: 'Usuarios', roles: ['admin'] },
 ];

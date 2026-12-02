@@ -10,20 +10,28 @@ describe('roles y menú (RNF-14)', () => {
       '/mesas',
       '/historial',
       '/productos',
+      '/clientes',
       '/sucursales',
       '/usuarios',
     ]);
   });
 
-  it('cajero y empleado ven gestión y mesas, pero no sucursales ni usuarios', () => {
+  it('cajero y empleado ven gestión, mesas y clientes, pero no sucursales ni usuarios', () => {
     for (const rol of ['cajero', 'empleado'] as const) {
-      expect(paths(rol)).toEqual(['/dashboard', '/pedidos', '/mesas', '/historial', '/productos']);
+      expect(paths(rol)).toEqual([
+        '/dashboard',
+        '/pedidos',
+        '/mesas',
+        '/historial',
+        '/productos',
+        '/clientes',
+      ]);
     }
   });
 
-  it('cocinero y mesero solo ven pedidos', () => {
+  it('cocinero solo ve pedidos y mesero ve pedidos y clientes', () => {
     expect(paths('cocinero')).toEqual(['/pedidos']);
-    expect(paths('mesero')).toEqual(['/pedidos']);
+    expect(paths('mesero')).toEqual(['/pedidos', '/clientes']);
   });
 
   it('el inicio depende del rol', () => {
