@@ -206,10 +206,10 @@ export function paginateHistory(
 export function hasActiveHistoryFilters(filters: HistoryFilters): boolean {
   return Boolean(
     filters.from ||
-      filters.to ||
-      filters.status !== 'todos' ||
-      filters.paymentMethod !== 'todos' ||
-      filters.text.trim(),
+    filters.to ||
+    filters.status !== 'todos' ||
+    filters.paymentMethod !== 'todos' ||
+    filters.text.trim(),
   );
 }
 

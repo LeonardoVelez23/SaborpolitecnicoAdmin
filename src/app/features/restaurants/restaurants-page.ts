@@ -11,6 +11,7 @@ import {
 import { errorMessage } from '../../core/api/api';
 import { can, CARGO_ADMIN_RESTAURANTE } from '../../core/auth/roles';
 import { SessionStore } from '../../core/auth/session-store';
+import { formatSuspensionDate } from '../../core/restaurant-status/restaurant-status-rules';
 import { ToastService } from '../../core/ui/toast.service';
 import { BranchDialog } from '../branches/branch-dialog';
 import { BranchesApi, ManagedBranch } from '../branches/branches-api';
@@ -67,6 +68,7 @@ export class RestaurantsPage {
   protected readonly creating = signal(false);
   protected readonly editing = signal<Restaurant | undefined>(undefined);
   protected readonly togglingStatus = signal<Restaurant | undefined>(undefined);
+  protected readonly editingReason = signal<Restaurant | undefined>(undefined);
   protected readonly addingBranchFor = signal<Restaurant | undefined>(undefined);
   protected readonly creatingAdminFor = signal<Restaurant | undefined>(undefined);
 
@@ -90,6 +92,7 @@ export class RestaurantsPage {
   );
 
   protected readonly formatBranchCount = formatBranchCount;
+  protected readonly formatDate = formatSuspensionDate;
 
   constructor() {
     if (!this.canManage()) return;
@@ -100,10 +103,7 @@ export class RestaurantsPage {
     if (!this.canManage()) return;
     this.loading.set(true);
     try {
-      const [restaurants, branches] = await Promise.all([
-        this.api.list(),
-        this.branchesApi.list(),
-      ]);
+      const [restaurants, branches] = await Promise.all([this.api.list(), this.branchesApi.list()]);
       this.restaurants.set(sortRestaurants(restaurants));
       this.branches.set(branches);
       this.error.set(undefined);
@@ -142,6 +142,12 @@ export class RestaurantsPage {
     this.togglingStatus.set(restaurant);
   }
 
+  protected openEditReason(restaurant: Restaurant, trigger?: EventTarget | null): void {
+    if (!this.canManage()) return;
+    this.rememberOpener(`reason-${restaurant.id}`, trigger);
+    this.editingReason.set(restaurant);
+  }
+
   protected openAddBranch(restaurant: Restaurant, trigger?: EventTarget | null): void {
     if (!this.canManage()) return;
     this.rememberOpener(`branch-${restaurant.id}`, trigger);
@@ -178,6 +184,13 @@ export class RestaurantsPage {
     );
   }
 
+  protected onReasonUpdated(updated: Restaurant): void {
+    this.restaurants.update((list) =>
+      sortRestaurants(list.map((r) => (r.id === updated.id ? updated : r))),
+    );
+    this.toast.success(`Motivo de suspensión de "${updated.nombre}" actualizado.`);
+  }
+
   protected onBranchCreated(restaurant: Restaurant, created: ManagedBranch): void {
     this.branches.update((list) => [...list, created]);
     this.toast.success(`Sucursal "${created.nombre}" agregada a "${restaurant.nombre}".`);
@@ -195,6 +208,7 @@ export class RestaurantsPage {
     this.creating.set(false);
     this.editing.set(undefined);
     this.togglingStatus.set(undefined);
+    this.editingReason.set(undefined);
     this.addingBranchFor.set(undefined);
     this.creatingAdminFor.set(undefined);
     afterNextRender(

@@ -76,9 +76,11 @@ describe('history-rules', () => {
 
   it('filtra por rango de fechas, estado, método de pago, texto y sucursal', () => {
     expect(
-      filterHistory(entries, { ...emptyHistoryFilters(), from: '2026-11-21', to: '2026-11-24' }).map(
-        (e) => e.order.id,
-      ),
+      filterHistory(entries, {
+        ...emptyHistoryFilters(),
+        from: '2026-11-21',
+        to: '2026-11-24',
+      }).map((e) => e.order.id),
     ).toEqual([11]);
 
     expect(
@@ -100,9 +102,9 @@ describe('history-rules', () => {
     ).toEqual([12]);
 
     // Búsqueda por #pedido, cliente sin tildes, mesa y referencia
-    expect(filterHistory(entries, { ...emptyHistoryFilters(), text: '#11' }).map((e) => e.order.id)).toEqual([
-      11,
-    ]);
+    expect(
+      filterHistory(entries, { ...emptyHistoryFilters(), text: '#11' }).map((e) => e.order.id),
+    ).toEqual([11]);
     expect(
       filterHistory(entries, { ...emptyHistoryFilters(), text: 'maria jose' }).map(
         (e) => e.order.id,

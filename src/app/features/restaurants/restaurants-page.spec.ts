@@ -181,10 +181,12 @@ describe('RestaurantsPage', () => {
     type(el, '#r-telefono', '0998887766');
     el.querySelector<HTMLFormElement>('dialog form')!.dispatchEvent(new Event('submit'));
 
-    backend.expectOne(`${API}/restaurantes`).flush(
-      { success: false, message: 'Ya existe un restaurante con ese RUC' },
-      { status: 409, statusText: 'Conflict' },
-    );
+    backend
+      .expectOne(`${API}/restaurantes`)
+      .flush(
+        { success: false, message: 'Ya existe un restaurante con ese RUC' },
+        { status: 409, statusText: 'Conflict' },
+      );
     await new Promise((r) => setTimeout(r));
     await fixture.whenStable();
 
@@ -286,6 +288,63 @@ describe('RestaurantsPage', () => {
     await fixture.whenStable();
 
     expect(el.querySelector('[aria-label="Suspender Café Central"]')).not.toBeNull();
+  });
+
+  it('suspender envía el motivo recortado y valida el máximo de 500', async () => {
+    const { fixture, el } = await render();
+    el.querySelector<HTMLButtonElement>('[aria-label="Suspender Sabor Politécnico"]')!.click();
+    await fixture.whenStable();
+
+    const area = el.querySelector<HTMLTextAreaElement>('#motivo-suspension')!;
+    area.value = 'x'.repeat(501);
+    area.dispatchEvent(new Event('input'));
+    el.querySelector<HTMLFormElement>('dialog form')!.dispatchEvent(new Event('submit'));
+    await fixture.whenStable();
+    expect(el.querySelector('#motivo-suspension-error')?.textContent).toContain('500');
+    backend.expectNone(`${API}/restaurantes/1`);
+
+    area.value = '  Pago mensual pendiente  ';
+    area.dispatchEvent(new Event('input'));
+    el.querySelector<HTMLFormElement>('dialog form')!.dispatchEvent(new Event('submit'));
+    const req = backend.expectOne(`${API}/restaurantes/1`);
+    expect(req.request.body).toEqual({
+      estado: 'suspendido',
+      motivo_suspension: 'Pago mensual pendiente',
+    });
+    req.flush({
+      success: true,
+      data: {
+        ...RESTAURANTS[0],
+        estado: 'suspendido',
+        motivo_suspension: 'Pago mensual pendiente',
+        suspendido_en: '2026-12-01T15:30:00Z',
+      },
+    });
+    await fixture.whenStable();
+    expect(el.textContent).toContain('Motivo: Pago mensual pendiente');
+    expect(el.textContent).toContain('Suspendido el');
+  });
+
+  it('«Editar motivo» envía solo motivo_suspension', async () => {
+    const restaurants = [
+      RESTAURANTS[0],
+      { ...RESTAURANTS[1], motivo_suspension: 'Viejo', suspendido_en: '2026-12-01T15:30:00Z' },
+    ];
+    const { fixture, el } = await render(SUPERADMIN_OVERRIDES, { restaurants, branches: BRANCHES });
+    el.querySelector<HTMLButtonElement>(
+      '[aria-label="Editar motivo de suspensión de Café Central"]',
+    )!.click();
+    await fixture.whenStable();
+    const area = el.querySelector<HTMLTextAreaElement>('#motivo-suspension')!;
+    expect(area.value).toBe('Viejo');
+    area.value = 'Nuevo';
+    area.dispatchEvent(new Event('input'));
+    el.querySelector<HTMLFormElement>('dialog form')!.dispatchEvent(new Event('submit'));
+    const req = backend.expectOne(`${API}/restaurantes/2`);
+    expect(req.request.body).toEqual({ motivo_suspension: 'Nuevo' });
+    req.flush({ success: true, data: { ...restaurants[1], motivo_suspension: 'Nuevo' } });
+    await fixture.whenStable();
+    expect(el.textContent).toContain('Motivo: Nuevo');
   });
 
   it('acceso rápido «Agregar sucursal» reutiliza BranchDialog con restaurante preseleccionado', async () => {

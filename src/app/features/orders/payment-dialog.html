@@ -34,11 +34,15 @@
         type="text"
         autocomplete="off"
         [formField]="paymentForm.referencia"
-        [attr.aria-invalid]="paymentForm.referencia().touched() && paymentForm.referencia().invalid()"
+        [attr.aria-invalid]="
+          paymentForm.referencia().touched() && paymentForm.referencia().invalid()
+        "
         aria-describedby="referencia-error"
       />
       @if (paymentForm.referencia().touched() && paymentForm.referencia().invalid()) {
-        <p id="referencia-error" class="field__error">{{ paymentForm.referencia().errors()[0]?.message }}</p>
+        <p id="referencia-error" class="field__error">
+          {{ paymentForm.referencia().errors()[0]?.message }}
+        </p>
       }
     </div>
 

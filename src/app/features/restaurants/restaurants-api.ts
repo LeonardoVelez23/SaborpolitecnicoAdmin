@@ -13,6 +13,8 @@ export interface Restaurant {
   telefono: string | null;
   correo_electronico: string | null;
   estado: RestaurantStatus;
+  motivo_suspension?: string | null;
+  suspendido_en?: string | null;
   createdAt?: string;
   updatedAt?: string;
 }
@@ -30,6 +32,8 @@ export interface RestaurantUpdateInput {
   telefono?: string | null;
   correo_electronico?: string | null;
   estado?: RestaurantStatus;
+  /** Solo con `estado: 'suspendido'` o con el restaurante ya suspendido (1–500). */
+  motivo_suspension?: string;
 }
 
 /** Gestión de restaurantes de la plataforma (RF-35, RN-22, RN-24). */
@@ -58,6 +62,19 @@ export class RestaurantsApi {
 
   setStatus(id: number, estado: RestaurantStatus): Promise<Restaurant> {
     return this.update(id, { estado });
+  }
+
+  /** Suspende con un motivo opcional (solo superadmin). */
+  suspend(id: number, motivo?: string): Promise<Restaurant> {
+    return this.update(
+      id,
+      motivo ? { estado: 'suspendido', motivo_suspension: motivo } : { estado: 'suspendido' },
+    );
+  }
+
+  /** Corrige el motivo de un restaurante ya suspendido. */
+  updateSuspensionReason(id: number, motivo: string): Promise<Restaurant> {
+    return this.update(id, { motivo_suspension: motivo });
   }
 }
 

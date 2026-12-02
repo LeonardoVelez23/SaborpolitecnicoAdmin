@@ -15,12 +15,7 @@ import {
   StaffRole,
 } from '../../core/auth/roles';
 import { BranchOption } from '../../core/branches/branch-directory-api';
-import {
-  Employee,
-  EmployeeCreateInput,
-  EmployeeUpdateInput,
-  RestaurantOption,
-} from './users-api';
+import { Employee, EmployeeCreateInput, EmployeeUpdateInput, RestaurantOption } from './users-api';
 
 export interface ActorSubject extends RoleSubject {
   readonly id?: number;
@@ -149,11 +144,7 @@ export function assignableCargosFor(
 }
 
 export type TargetLocationMode =
-  | 'none'
-  | 'branch_fixed'
-  | 'branch_select'
-  | 'restaurant_fixed'
-  | 'restaurant_select';
+  'none' | 'branch_fixed' | 'branch_select' | 'restaurant_fixed' | 'restaurant_select';
 
 /**
  * Determina qué ubicación debe pedirse al asignar `cargo` desde `actor` (RN-21, RN-24):
@@ -187,7 +178,9 @@ export function canDeleteEmployee(
   actor: ActorSubject | null | undefined,
   target: Pick<Employee, 'id' | 'cargo'>,
 ): boolean {
-  return canEditEmployee(actor, target) && actor?.id !== target.id && !isReservedCargo(target.cargo);
+  return (
+    canEditEmployee(actor, target) && actor?.id !== target.id && !isReservedCargo(target.cargo)
+  );
 }
 
 /** El administrador puede cambiar la contraseña de otro sin OTP; la suya requiere OTP en Perfil. */
@@ -231,7 +224,9 @@ export function formatEmployeeLocation(
   if (!employee.sucursal_id) return 'Sin sucursal';
   const branch = branches.find((b) => b.id === employee.sucursal_id);
   if (!branch) return `Sucursal #${employee.sucursal_id}`;
-  return branch.restaurante?.nombre ? `${branch.restaurante.nombre} · ${branch.nombre}` : branch.nombre;
+  return branch.restaurante?.nombre
+    ? `${branch.restaurante.nombre} · ${branch.nombre}`
+    : branch.nombre;
 }
 
 export function sortEmployees(list: readonly Employee[]): Employee[] {
@@ -247,10 +242,7 @@ export interface EmployeeFilters {
   readonly branchId: number | undefined;
 }
 
-export function filterEmployees(
-  list: readonly Employee[],
-  filters: EmployeeFilters,
-): Employee[] {
+export function filterEmployees(list: readonly Employee[], filters: EmployeeFilters): Employee[] {
   const needle = normalize(filters.text);
   return list.filter((e) => {
     if (filters.branchId !== undefined && e.sucursal_id !== filters.branchId) return false;

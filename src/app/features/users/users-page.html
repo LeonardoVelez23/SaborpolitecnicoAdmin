@@ -1,7 +1,5 @@
 @if (!canManage()) {
-  <p class="banner banner--error" role="alert">
-    No tienes permisos para administrar el personal.
-  </p>
+  <p class="banner banner--error" role="alert">No tienes permisos para administrar el personal.</p>
 } @else if (branch.unassigned()) {
   <p class="banner banner--info" role="status">{{ branch.unassignedMessage }}</p>
 } @else {

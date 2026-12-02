@@ -8,12 +8,7 @@ import { cargoLabel, SCOPE_LABELS } from '../users/users-rules';
 import { ProfileUpdateInput } from './profile-api';
 
 export type ProfileField =
-  | 'nombres'
-  | 'apellidos'
-  | 'identificacion'
-  | 'correo_electronico'
-  | 'telefono'
-  | 'turno_trabajo';
+  'nombres' | 'apellidos' | 'identificacion' | 'correo_electronico' | 'telefono' | 'turno_trabajo';
 
 export type ProfileFieldErrors = Partial<Record<ProfileField, string>>;
 

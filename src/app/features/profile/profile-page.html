@@ -39,9 +39,7 @@
       </dl>
 
       @if (!canEditShift()) {
-        <p class="hint">
-          El cargo y el turno solo los modifica un administrador.
-        </p>
+        <p class="hint">El cargo y el turno solo los modifica un administrador.</p>
       }
 
       @if (saveError(); as message) {
@@ -173,7 +171,12 @@
         }
 
         <div class="form-actions">
-          <button type="button" class="btn btn--ghost" [disabled]="saving()" (click)="resetProfile()">
+          <button
+            type="button"
+            class="btn btn--ghost"
+            [disabled]="saving()"
+            (click)="resetProfile()"
+          >
             Descartar
           </button>
           <button
@@ -275,7 +278,9 @@
             <ul id="p-clave-requisitos" class="policy-list" aria-label="Requisitos de contraseña">
               @for (req of requirements(); track req.id) {
                 <li class="policy-list__item" [class.policy-list__item--met]="req.met">
-                  <span class="policy-list__icon" aria-hidden="true">{{ req.met ? '✓' : '○' }}</span>
+                  <span class="policy-list__icon" aria-hidden="true">{{
+                    req.met ? '✓' : '○'
+                  }}</span>
                   <span>{{ req.label }}</span>
                   <span class="sr-only">{{ req.met ? ' — cumplido' : ' — pendiente' }}</span>
                 </li>
@@ -292,7 +297,9 @@
               [value]="passwordDraft().confirmar"
               [disabled]="passwordBusy()"
               [attr.aria-invalid]="!!passwordErrors().confirmar"
-              [attr.aria-describedby]="passwordErrors().confirmar ? 'p-confirmar-clave-error' : null"
+              [attr.aria-describedby]="
+                passwordErrors().confirmar ? 'p-confirmar-clave-error' : null
+              "
               (input)="setPasswordField('confirmar', $any($event.target).value)"
             />
             @if (passwordErrors().confirmar; as err) {

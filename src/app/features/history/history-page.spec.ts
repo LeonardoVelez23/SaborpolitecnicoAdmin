@@ -82,7 +82,11 @@ describe('HistoryPage', () => {
     rol: StaffRole = 'cajero',
     orders: Order[] = ORDERS,
     payments: Payment[] = PAYMENTS,
-    overrides: { sucursal_id?: number | null; cargo?: string | null; restaurante_id?: number | null } = {},
+    overrides: {
+      sucursal_id?: number | null;
+      cargo?: string | null;
+      restaurante_id?: number | null;
+    } = {},
   ) {
     TestBed.inject(SessionStore).start(
       fakeJwt(3600),
@@ -98,7 +102,11 @@ describe('HistoryPage', () => {
     const fixture = TestBed.createComponent(HistoryPage);
     const expectPayments = rol === 'admin' || rol === 'empleado' || rol === 'cajero';
 
-    if (overrides.sucursal_id !== null || overrides.cargo === 'admin_restaurante' || overrides.cargo === 'superadmin') {
+    if (
+      overrides.sucursal_id !== null ||
+      overrides.cargo === 'admin_restaurante' ||
+      overrides.cargo === 'superadmin'
+    ) {
       if (overrides.cargo === 'admin_restaurante' || overrides.cargo === 'superadmin') {
         backend.expectOne(`${API}/sucursales`).flush({
           success: true,
@@ -244,7 +252,9 @@ describe('HistoryPage', () => {
     await fixture.whenStable();
 
     const el = fixture.nativeElement as HTMLElement;
-    expect(el.querySelector('[role="alert"]')?.textContent).toContain('Error consultando historial');
+    expect(el.querySelector('[role="alert"]')?.textContent).toContain(
+      'Error consultando historial',
+    );
 
     const retryBtn = [...el.querySelectorAll('button')].find(
       (b) => b.textContent?.trim() === 'Reintentar',

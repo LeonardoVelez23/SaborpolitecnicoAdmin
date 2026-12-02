@@ -44,9 +44,9 @@ describe('restaurants-rules — orden, filtros y conteo de sucursales', () => {
   });
 
   it('filtra por estado y búsqueda de texto sin tildes', () => {
-    expect(filterRestaurants(SAMPLE_LIST, { text: '', status: 'activo' }).map((r) => r.id)).toEqual([
-      2,
-    ]);
+    expect(filterRestaurants(SAMPLE_LIST, { text: '', status: 'activo' }).map((r) => r.id)).toEqual(
+      [2],
+    );
     expect(
       filterRestaurants(SAMPLE_LIST, { text: '', status: 'suspendido' }).map((r) => r.id),
     ).toEqual([1]);
@@ -79,7 +79,12 @@ describe('restaurants-rules — validación, payloads y mapeo de errores', () =>
   it('valida campos obligatorios, formato de RUC y correo', () => {
     expect(validateRestaurantDraft(VALID_DRAFT)).toEqual({});
     expect(
-      validateRestaurantDraft({ nombre: 'Solo Nombre', ruc: '', telefono: '', correo_electronico: '' }),
+      validateRestaurantDraft({
+        nombre: 'Solo Nombre',
+        ruc: '',
+        telefono: '',
+        correo_electronico: '',
+      }),
     ).toEqual({});
 
     const invalid = validateRestaurantDraft({
@@ -110,7 +115,12 @@ describe('restaurants-rules — validación, payloads y mapeo de errores', () =>
       correo_electronico: 'contacto@lahueca.test',
     });
     expect(
-      toRestaurantCreateInput({ nombre: 'Simple', ruc: '  ', telefono: '', correo_electronico: '' }),
+      toRestaurantCreateInput({
+        nombre: 'Simple',
+        ruc: '  ',
+        telefono: '',
+        correo_electronico: '',
+      }),
     ).toEqual({ nombre: 'Simple' });
 
     expect(

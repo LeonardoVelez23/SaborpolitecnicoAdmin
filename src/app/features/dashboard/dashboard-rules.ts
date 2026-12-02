@@ -398,7 +398,10 @@ export function buildDailySeries(
 }
 
 /** Calcula la geometría del gráfico de barras SVG para mantener la plantilla declarativa y pura. */
-export function buildDailyChart(series: readonly DailyPoint[], metric: ChartMetric): DailyChartModel {
+export function buildDailyChart(
+  series: readonly DailyPoint[],
+  metric: ChartMetric,
+): DailyChartModel {
   const viewWidth = 640;
   const viewHeight = 220;
   const padLeft = 16;

@@ -123,8 +123,8 @@
       <section class="panel empty-panel" role="status">
         <h2>Sin pedidos en este periodo</h2>
         <p>
-          No se registraron pedidos para {{ periodDescription() }}. Prueba seleccionando otro
-          rango de fechas o consulta todo el histórico.
+          No se registraron pedidos para {{ periodDescription() }}. Prueba seleccionando otro rango
+          de fechas o consulta todo el histórico.
         </p>
         @if (period() !== 'all') {
           <button type="button" class="btn btn--ghost" (click)="selectPeriod('all')">
@@ -178,7 +178,9 @@
               preserveAspectRatio="xMidYMid meet"
             >
               <title>
-                Actividad diaria ({{ chartMetric() === 'orders' ? 'pedidos' : 'ingresos aprobados' }})
+                Actividad diaria ({{
+                  chartMetric() === 'orders' ? 'pedidos' : 'ingresos aprobados'
+                }})
               </title>
               <desc>{{ chartSummary() }}</desc>
 
@@ -204,7 +206,11 @@
                     >
                       <title>
                         {{ bar.label }}:
-                        {{ chartMetric() === 'orders' ? bar.value + ' pedidos' : formatMoney(bar.value) }}
+                        {{
+                          chartMetric() === 'orders'
+                            ? bar.value + ' pedidos'
+                            : formatMoney(bar.value)
+                        }}
                       </title>
                     </rect>
                     @if (dailyChart().bars.length <= 14) {
@@ -241,7 +247,9 @@
           >
             <table>
               <caption>
-                Detalle diario de pedidos e ingresos aprobados ({{ periodDescription() }})
+                Detalle diario de pedidos e ingresos aprobados ({{
+                  periodDescription()
+                }})
               </caption>
               <thead>
                 <tr>

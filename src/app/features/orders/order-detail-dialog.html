@@ -14,7 +14,16 @@
         }
       </p>
     </div>
-    <span [class]="'status-pill status-pill--' + (order().estado === 'cancelado' ? 'cancelado' : order().estado === 'entregado' ? 'entregado' : 'activo')">
+    <span
+      [class]="
+        'status-pill status-pill--' +
+        (order().estado === 'cancelado'
+          ? 'cancelado'
+          : order().estado === 'entregado'
+            ? 'entregado'
+            : 'activo')
+      "
+    >
       @if (order().estado === 'cancelado') {
         <span aria-hidden="true">✕</span>
       }
@@ -58,7 +67,9 @@
     <div class="detail-table-wrap">
       <table class="detail-table">
         <caption class="sr-only">
-          Productos del pedido #{{ order().id }}
+          Productos del pedido #{{
+            order().id
+          }}
         </caption>
         <thead>
           <tr>

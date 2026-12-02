@@ -115,7 +115,10 @@ describe('ProfilePage', () => {
     const req = backend.expectOne(`${API}/empleados/1`);
     expect(req.request.body.turno_trabajo).toBe('Noche');
     req.flush(
-      { success: false, message: 'Ya existe un empleado con esa identificación o correo electrónico' },
+      {
+        success: false,
+        message: 'Ya existe un empleado con esa identificación o correo electrónico',
+      },
       { status: 409, statusText: 'Conflict' },
     );
     await new Promise((r) => setTimeout(r));
@@ -137,7 +140,10 @@ describe('ProfilePage', () => {
     const forgotReq = backend.expectOne(`${API}/auth/forgot-password`);
     expect(forgotReq.request.method).toBe('POST');
     expect(forgotReq.request.body).toEqual({ email: 'laura@example.com' });
-    forgotReq.flush({ success: true, message: 'Si el correo está registrado, recibirás un código.' });
+    forgotReq.flush({
+      success: true,
+      message: 'Si el correo está registrado, recibirás un código.',
+    });
     await fixture.whenStable();
 
     expect(el.querySelector('[role="status"]')?.textContent).toContain('recibirás un código');
@@ -187,7 +193,14 @@ describe('ProfilePage', () => {
     expect(req.request.body.telefono).toBe('0991234567');
     req.flush({
       success: true,
-      data: { ...ME, id: 12, nombres: 'Roberto', apellidos: 'Sánchez', cargo: 'cocinero', telefono: '0991234567' },
+      data: {
+        ...ME,
+        id: 12,
+        nombres: 'Roberto',
+        apellidos: 'Sánchez',
+        cargo: 'cocinero',
+        telefono: '0991234567',
+      },
     });
     await fixture.whenStable();
     expect(TestBed.inject(SessionStore).user()?.telefono).toBe('0991234567');

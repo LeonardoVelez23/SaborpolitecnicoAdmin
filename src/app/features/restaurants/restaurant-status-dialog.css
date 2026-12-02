@@ -13,3 +13,9 @@
   font-size: 0.875rem;
   font-weight: 500;
 }
+
+.reason-help {
+  margin: 0.25rem 0 0;
+  color: var(--sh-text-secondary);
+  font-size: 0.8125rem;
+}

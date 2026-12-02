@@ -32,12 +32,12 @@ describe('dashboard-rules', () => {
       hasta: '2026-12-02',
     });
     expect(resolvePeriodRange('all', now)).toEqual({});
-    expect(
-      resolvePeriodRange('custom', now, { desde: '2026-11-01', hasta: '2026-11-15' }),
-    ).toEqual({
-      desde: '2026-11-01',
-      hasta: '2026-11-15',
-    });
+    expect(resolvePeriodRange('custom', now, { desde: '2026-11-01', hasta: '2026-11-15' })).toEqual(
+      {
+        desde: '2026-11-01',
+        hasta: '2026-11-15',
+      },
+    );
   });
 
   it('valida formato y orden del rango de fechas', () => {
@@ -183,7 +183,12 @@ describe('dashboard-rules', () => {
       ['Empanada', 3],
     ]);
     expect(
-      countApprovedPaymentsInScope(orders, payments, { desde: '2026-11-24', hasta: '2026-11-25' }, 2),
+      countApprovedPaymentsInScope(
+        orders,
+        payments,
+        { desde: '2026-11-24', hasta: '2026-11-25' },
+        2,
+      ),
     ).toBe(1);
   });
 

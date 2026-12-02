@@ -31,7 +31,14 @@ describe('roles y menú (RNF-14)', () => {
       '/usuarios',
     ]);
     expect(
-      paths(staffUser({ rol: 'admin', cargo: 'admin_restaurante', restaurante_id: 1, sucursal_id: null })),
+      paths(
+        staffUser({
+          rol: 'admin',
+          cargo: 'admin_restaurante',
+          restaurante_id: 1,
+          sucursal_id: null,
+        }),
+      ),
     ).not.toContain('/restaurantes');
     expect(
       paths(staffUser({ rol: 'admin', cargo: 'admin', restaurante_id: 1, sucursal_id: 1 })),

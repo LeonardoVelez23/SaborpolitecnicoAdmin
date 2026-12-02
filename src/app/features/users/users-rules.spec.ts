@@ -239,9 +239,15 @@ describe('validación, transformación, filtros y errores del servidor', () => {
     ];
 
     expect(sortEmployees(list).map((e) => e.id)).toEqual([2, 1]);
-    expect(filterEmployees(list, { text: 'sofia', cargo: 'todos', branchId: undefined })).toHaveLength(1);
-    expect(filterEmployees(list, { text: '', cargo: 'cajero', branchId: undefined })).toHaveLength(1);
-    expect(filterEmployees(list, { text: '', cargo: 'todos', branchId: 10 }).map((e) => e.id)).toEqual([1]);
+    expect(
+      filterEmployees(list, { text: 'sofia', cargo: 'todos', branchId: undefined }),
+    ).toHaveLength(1);
+    expect(filterEmployees(list, { text: '', cargo: 'cajero', branchId: undefined })).toHaveLength(
+      1,
+    );
+    expect(
+      filterEmployees(list, { text: '', cargo: 'todos', branchId: 10 }).map((e) => e.id),
+    ).toEqual([1]);
   });
 
   it('clasifica errores 409 duplicado y 400 junto al campo correspondiente', () => {

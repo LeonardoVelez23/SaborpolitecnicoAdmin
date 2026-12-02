@@ -313,7 +313,9 @@ describe('UsersPage', () => {
     await fixture.whenStable();
 
     expect(el.querySelector('dialog')).not.toBeNull();
-    const alerts = [...el.querySelectorAll('dialog [role="alert"]')].map((n) => n.textContent ?? '');
+    const alerts = [...el.querySelectorAll('dialog [role="alert"]')].map(
+      (n) => n.textContent ?? '',
+    );
     expect(alerts.some((t) => t.includes('Ya existe un empleado'))).toBe(true);
     expect(el.querySelector('#u-identificacion')?.getAttribute('aria-invalid')).toBe('true');
     expect(el.querySelector('#u-correo')?.getAttribute('aria-invalid')).toBe('true');

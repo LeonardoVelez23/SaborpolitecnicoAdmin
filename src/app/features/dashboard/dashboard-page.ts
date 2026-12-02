@@ -83,7 +83,9 @@ export class DashboardPage {
     if (id === undefined) return undefined;
     const found = this.branch.branches().find((b) => b.id === id);
     if (!found) return undefined;
-    return found.restaurante?.nombre ? `${found.restaurante.nombre} · ${found.nombre}` : found.nombre;
+    return found.restaurante?.nombre
+      ? `${found.restaurante.nombre} · ${found.nombre}`
+      : found.nombre;
   });
 
   /**

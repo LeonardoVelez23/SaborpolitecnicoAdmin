@@ -17,9 +17,9 @@
         @if (loaded()) {
           <p class="subtitle">
             {{ filtered().length }} de {{ restaurants().length }}
-            {{ restaurants().length === 1 ? 'restaurante' : 'restaurantes' }} ·
-            {{ activeCount() }} {{ activeCount() === 1 ? 'activo' : 'activos' }} ·
-            {{ suspendedCount() }} {{ suspendedCount() === 1 ? 'suspendido' : 'suspendidos' }}
+            {{ restaurants().length === 1 ? 'restaurante' : 'restaurantes' }} · {{ activeCount() }}
+            {{ activeCount() === 1 ? 'activo' : 'activos' }} · {{ suspendedCount() }}
+            {{ suspendedCount() === 1 ? 'suspendido' : 'suspendidos' }}
           </p>
         } @else {
           <p class="subtitle">
@@ -121,12 +121,18 @@
                   </td>
                   <td>
                     <span
-                      [class]="
-                        r.estado === 'activo' ? 'badge badge--on' : 'badge badge--danger'
-                      "
+                      [class]="r.estado === 'activo' ? 'badge badge--on' : 'badge badge--danger'"
                     >
                       {{ statusLabels[r.estado] }}
                     </span>
+                    @if (r.estado === 'suspendido') {
+                      @if (r.motivo_suspension) {
+                        <span class="meta">Motivo: {{ r.motivo_suspension }}</span>
+                      }
+                      @if (formatDate(r.suspendido_en); as when) {
+                        <span class="meta">Suspendido el {{ when }}</span>
+                      }
+                    }
                   </td>
                   <td class="mono">
                     <span>{{ formatBranchCount(summary) }}</span>
@@ -164,6 +170,17 @@
                     >
                       Editar
                     </button>
+                    @if (r.estado === 'suspendido') {
+                      <button
+                        type="button"
+                        class="link-button action-btn"
+                        [attr.data-restaurant-action]="'reason-' + r.id"
+                        [attr.aria-label]="'Editar motivo de suspensión de ' + r.nombre"
+                        (click)="openEditReason(r, $event.currentTarget)"
+                      >
+                        Editar motivo
+                      </button>
+                    }
                     <button
                       type="button"
                       [class]="
@@ -216,6 +233,15 @@
     [restaurant]="target"
     [branchCount]="branchSummaryFor(target.id).total"
     (saved)="onStatusUpdated($event)"
+    (closed)="onDialogClosed()"
+  />
+}
+
+@if (editingReason(); as target) {
+  <sh-restaurant-status-dialog
+    [restaurant]="target"
+    [editReason]="true"
+    (saved)="onReasonUpdated($event)"
     (closed)="onDialogClosed()"
   />
 }

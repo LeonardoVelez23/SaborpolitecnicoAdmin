@@ -95,7 +95,11 @@ describe('DashboardPage', () => {
 
   async function render(
     rol: StaffRole = 'cajero',
-    overrides: { sucursal_id?: number | null; cargo?: string | null; restaurante_id?: number | null } = {},
+    overrides: {
+      sucursal_id?: number | null;
+      cargo?: string | null;
+      restaurante_id?: number | null;
+    } = {},
   ) {
     TestBed.inject(SessionStore).start(
       fakeJwt(3600),
@@ -198,7 +202,9 @@ describe('DashboardPage', () => {
     await new Promise((r) => setTimeout(r));
     await fixture.whenStable();
 
-    const todayBtn = [...el.querySelectorAll('button')].find((b) => b.textContent?.trim() === 'Hoy')!;
+    const todayBtn = [...el.querySelectorAll('button')].find(
+      (b) => b.textContent?.trim() === 'Hoy',
+    )!;
     todayBtn.click();
 
     const req = backend.expectOne(`${API}/pedidos/stats?desde=${TODAY}&hasta=${TODAY}`);

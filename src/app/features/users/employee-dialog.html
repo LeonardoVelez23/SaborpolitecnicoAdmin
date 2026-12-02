@@ -1,4 +1,9 @@
-<dialog #dialog class="dialog dialog--wide" aria-labelledby="empleado-titulo" (close)="closed.emit()">
+<dialog
+  #dialog
+  class="dialog dialog--wide"
+  aria-labelledby="empleado-titulo"
+  (close)="closed.emit()"
+>
   <form novalidate (submit)="onSubmit($event)">
     <h2 id="empleado-titulo">{{ isEditing() ? 'Editar empleado' : 'Nuevo empleado' }}</h2>
 
@@ -120,7 +125,9 @@
             [value]="draft().cargo"
             [disabled]="busy()"
             [attr.aria-invalid]="!!fieldErrors().cargo"
-            [attr.aria-describedby]="fieldErrors().cargo ? 'u-cargo-ayuda u-cargo-error' : 'u-cargo-ayuda'"
+            [attr.aria-describedby]="
+              fieldErrors().cargo ? 'u-cargo-ayuda u-cargo-error' : 'u-cargo-ayuda'
+            "
             (change)="setField('cargo', $any($event.target).value)"
           >
             @for (opt of cargoOptions(); track opt.value) {
@@ -212,14 +219,10 @@
         </div>
       }
       @case ('branch_fixed') {
-        <p class="scope-note">
-          Este empleado quedará asignado a tu sucursal actual.
-        </p>
+        <p class="scope-note">Este empleado quedará asignado a tu sucursal actual.</p>
       }
       @case ('restaurant_fixed') {
-        <p class="scope-note">
-          Este cargo gestionará todas las sucursales de tu restaurante.
-        </p>
+        <p class="scope-note">Este cargo gestionará todas las sucursales de tu restaurante.</p>
       }
       @case ('none') {
         <p class="scope-note">
@@ -264,7 +267,11 @@
           <p id="u-contrasenia-error" class="field__error" role="alert">{{ err }}</p>
         }
         @if (showLivePolicy()) {
-          <ul id="u-contrasenia-requisitos" class="policy-list" aria-label="Requisitos de contraseña">
+          <ul
+            id="u-contrasenia-requisitos"
+            class="policy-list"
+            aria-label="Requisitos de contraseña"
+          >
             @for (req of requirements(); track req.id) {
               <li class="policy-list__item" [class.policy-list__item--met]="req.met">
                 <span class="policy-list__icon" aria-hidden="true">{{ req.met ? '✓' : '○' }}</span>

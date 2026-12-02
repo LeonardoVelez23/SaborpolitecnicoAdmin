@@ -8,7 +8,13 @@
 >
   <form novalidate (submit)="onConfirm($event)">
     <h2 id="estado-restaurante-titulo">
-      {{ isSuspending() ? 'Suspender restaurante' : 'Reactivar restaurante' }}
+      @if (isSuspending()) {
+        Suspender restaurante
+      } @else if (isEditingReason()) {
+        Editar motivo de suspensión
+      } @else {
+        Reactivar restaurante
+      }
     </h2>
 
     @if (isSuspending()) {
@@ -23,11 +29,44 @@
           {{ branchCount() === 1 ? '1 sucursal' : branchCount() + ' sucursales' }} del restaurante.
         </p>
       }
+    } @else if (isEditingReason()) {
+      <p id="estado-restaurante-descripcion" class="dialog__copy">
+        Corrige el mensaje que verá el personal de <strong>{{ restaurant().nombre }}</strong>.
+      </p>
     } @else {
       <p id="estado-restaurante-descripcion" class="dialog__copy">
         ¿Deseas reactivar <strong>{{ restaurant().nombre }}</strong>? Sus sucursales activas
-        volverán a recibir pedidos dentro de su horario de atención.
+        volverán a recibir pedidos dentro de su horario de atención. El motivo de suspensión se
+        borrará.
       </p>
+    }
+
+    @if (showsReason()) {
+      <div class="field">
+        <label for="motivo-suspension">
+          Motivo de la suspensión{{ isEditingReason() ? '' : ' (opcional)' }}
+        </label>
+        <textarea
+          id="motivo-suspension"
+          rows="3"
+          [value]="reason()"
+          [attr.maxlength]="null"
+          [placeholder]="'Ej.: ' + reasonExample"
+          [attr.aria-invalid]="reasonError() ? 'true' : null"
+          [attr.aria-describedby]="
+            'motivo-suspension-ayuda' + (reasonError() ? ' motivo-suspension-error' : '')
+          "
+          (input)="onReasonInput($any($event.target).value)"
+        ></textarea>
+        <p id="motivo-suspension-ayuda" class="reason-help">
+          El personal del restaurante verá este mensaje. {{ reason().trim().length }}/{{
+            maxReason
+          }}
+        </p>
+        @if (reasonError(); as message) {
+          <p id="motivo-suspension-error" class="field__error" role="alert">{{ message }}</p>
+        }
+      </div>
     }
 
     @if (error(); as message) {
@@ -46,6 +85,8 @@
       >
         @if (isSuspending()) {
           {{ busy() ? 'Suspendiendo…' : 'Confirmar suspensión' }}
+        } @else if (isEditingReason()) {
+          {{ busy() ? 'Guardando…' : 'Guardar motivo' }}
         } @else {
           {{ busy() ? 'Reactivando…' : 'Confirmar reactivación' }}
         }
