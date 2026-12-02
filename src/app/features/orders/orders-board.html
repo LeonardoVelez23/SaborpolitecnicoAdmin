@@ -32,7 +32,7 @@
           <sh-order-card
             [order]="order"
             [payment]="paymentFor(order)"
-            [role]="role()"
+            [user]="user()"
             [now]="now()"
             [busy]="busyId() === order.id"
             (advance)="advance(order, $event)"
@@ -65,7 +65,7 @@
             <sh-order-card
               [order]="order"
               [payment]="paymentFor(order)"
-              [role]="role()"
+              [user]="user()"
               [now]="now()"
               [busy]="busyId() === order.id"
               (charge)="charging.set(order)"

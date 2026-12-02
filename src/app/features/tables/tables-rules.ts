@@ -1,4 +1,3 @@
-import { StaffRole } from '../../core/auth/roles';
 import { DiningTable } from './tables-api';
 
 /** Reglas puras de mesas por sucursal (M9: RF-55, RN-39). */
@@ -12,11 +11,6 @@ export const TABLE_STATUS_FILTERS: readonly { value: TableStatusFilter; label: s
   { value: 'activas', label: 'Activas' },
   { value: 'inactivas', label: 'Inactivas' },
 ];
-
-/** Solo el admin elimina una mesa sin pedidos (RF-55). */
-export function canDeleteTable(role: StaffRole): boolean {
-  return role === 'admin';
-}
 
 export function validateTableName(raw: string): string | undefined {
   const nombre = raw.trim();

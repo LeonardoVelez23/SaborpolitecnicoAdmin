@@ -1,13 +1,11 @@
 import { ChangeDetectionStrategy, Component, computed, input, output, signal } from '@angular/core';
-import { StaffRole } from '../../core/auth/roles';
+import { can, RoleSubject } from '../../core/auth/roles';
 import {
-  canCancel,
-  canChargeOrder,
-  canUpdateOrders,
   elapsedMinutes,
   formatElapsed,
   formatMoney,
   isFinal,
+  isOrderChargeable,
   nextActions,
   PAYMENT_LABELS,
   personName,
@@ -28,7 +26,7 @@ export type AssignField = 'empleado_id' | 'empleado_preparacion_id';
 export class OrderCard {
   readonly order = input.required<Order>();
   readonly payment = input<Payment | undefined>(undefined);
-  readonly role = input.required<StaffRole>();
+  readonly user = input.required<RoleSubject>();
   readonly now = input.required<number>();
   readonly busy = input(false);
 
@@ -54,14 +52,16 @@ export class OrderCard {
   protected readonly paymentLabel = computed(() => PAYMENT_LABELS[this.paymentState()]);
 
   protected readonly canUpdate = computed(
-    () => canUpdateOrders(this.role()) && !isFinal(this.order().estado),
+    () => can(this.user(), 'orders.update') && !isFinal(this.order().estado),
   );
   protected readonly actions = computed(() =>
     this.canUpdate() ? nextActions(this.order().estado) : [],
   );
-  protected readonly canCancel = computed(() => canCancel(this.order(), this.role()));
-  protected readonly canCharge = computed(() =>
-    canChargeOrder(this.order(), this.payment(), this.role()),
+  protected readonly canCancel = computed(
+    () => can(this.user(), 'orders.cancel') && !isFinal(this.order().estado),
+  );
+  protected readonly canCharge = computed(
+    () => can(this.user(), 'orders.charge') && isOrderChargeable(this.order(), this.payment()),
   );
 
   protected requestCancel(): void {

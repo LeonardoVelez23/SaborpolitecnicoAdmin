@@ -1,10 +1,11 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { errorMessage } from '../../core/api/api';
+import { can, scopeOf } from '../../core/auth/roles';
 import { SessionStore } from '../../core/auth/session-store';
 import { ToastService } from '../../core/ui/toast.service';
 import { BranchDialog } from './branch-dialog';
 import { BranchesApi, ManagedBranch, RestaurantRef } from './branches-api';
-import { canManageBranches, formatCoordinates, isSuperadmin } from './branch-rules';
+import { formatCoordinates } from './branch-rules';
 
 /** Listado y edición de sucursales del alcance del administrador (RF-36). */
 @Component({
@@ -20,8 +21,8 @@ export class BranchesPage {
   private readonly toast = inject(ToastService);
 
   private readonly user = computed(() => this.session.user());
-  protected readonly canManage = computed(() => canManageBranches(this.user()));
-  protected readonly superadmin = computed(() => isSuperadmin(this.user()));
+  protected readonly canManage = computed(() => can(this.user(), 'branches.manage'));
+  protected readonly superadmin = computed(() => scopeOf(this.user()) === 'platform');
 
   protected readonly branches = signal<ManagedBranch[]>([]);
   protected readonly restaurants = signal<RestaurantRef[]>([]);

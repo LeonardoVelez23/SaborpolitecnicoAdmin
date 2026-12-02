@@ -1,4 +1,3 @@
-import { StaffUser } from '../../core/auth/session-store';
 import { AffiliatedClient, AffiliationStatus } from './clients-api';
 
 /** Reglas puras y utilidades para clientes del restaurante (RF-44, RN-26 a RN-28). */
@@ -18,20 +17,6 @@ export const AFFILIATION_LABELS: Record<AffiliationStatus, string> = {
   bloqueado: 'Bloqueado',
   retirado: 'Retirado',
 };
-
-/** Detecta si el administrador tiene alcance de plataforma (`superadmin`). */
-export function isPlatformAdmin(
-  user: Pick<StaffUser, 'rol' | 'cargo' | 'restaurante_id' | 'sucursal_id'> | undefined,
-): boolean {
-  if (!user || user.rol !== 'admin') return false;
-  const cargo = user.cargo?.trim().toLowerCase() ?? '';
-  return cargo === 'superadmin' || (user.restaurante_id == null && user.sucursal_id == null);
-}
-
-/** Solo el rol `admin` puede bloquear o desbloquear clientes (`PUT /clientes/{id}/bloqueo`). */
-export function canBlockClients(user: Pick<StaffUser, 'rol'> | undefined): boolean {
-  return user?.rol === 'admin';
-}
 
 /** Nombre completo del cliente. */
 export function formatClientName(

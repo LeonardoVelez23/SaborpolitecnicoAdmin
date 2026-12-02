@@ -1,6 +1,6 @@
 import { Routes } from '@angular/router';
 import { authGuard, guestGuard, homeRedirectGuard, roleGuard } from './core/auth/auth.guards';
-import { CLIENTES_ROLES, GESTION, STAFF_ROLES } from './core/auth/roles';
+import { ADMIN_ROLES, CLIENTES_ROLES, GESTION, STAFF_ROLES } from './core/auth/roles';
 
 const comingSoon = () => import('./features/coming-soon/coming-soon').then((m) => m.ComingSoon);
 
@@ -105,7 +105,7 @@ export const routes: Routes = [
         title: 'Sucursales · SaborHub',
         canActivate: [roleGuard],
         data: {
-          roles: ['admin'],
+          roles: ADMIN_ROLES,
           title: 'Sucursales',
           stage: 'A7',
           description: 'Gestión de sucursales, ubicación (coordenadas) y horarios (RF-36).',
@@ -118,7 +118,7 @@ export const routes: Routes = [
         title: 'Usuarios · SaborHub',
         canActivate: [roleGuard],
         data: {
-          roles: ['admin'],
+          roles: ADMIN_ROLES,
           title: 'Usuarios',
           stage: 'A6',
           description:

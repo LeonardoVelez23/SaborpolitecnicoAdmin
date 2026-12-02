@@ -1,4 +1,3 @@
-import { StaffRole } from '../../core/auth/roles';
 import { CatalogProduct } from './catalog-api';
 
 /** Reglas puras del catálogo (RF-09 a RF-12). */
@@ -14,11 +13,6 @@ export const STATUS_FILTERS: readonly { value: StatusFilter; label: string }[] =
   { value: 'no disponible', label: 'No disponibles' },
   { value: 'sin stock', label: 'Sin stock' },
 ];
-
-/** Solo el admin elimina categorías y productos. */
-export function canDelete(role: StaffRole): boolean {
-  return role === 'admin';
-}
 
 /** Código de imagen a partir del nombre: minúsculas, sin tildes, palabras unidas con `_`. */
 export function imageCodeFrom(nombre: string): string {

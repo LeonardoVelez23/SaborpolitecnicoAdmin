@@ -7,6 +7,7 @@ import {
   signal,
 } from '@angular/core';
 import { errorMessage } from '../../core/api/api';
+import { can } from '../../core/auth/roles';
 import { SessionStore } from '../../core/auth/session-store';
 import { ToastService } from '../../core/ui/toast.service';
 import { AssistedOrderDialog } from './assisted-order-dialog';
@@ -14,7 +15,6 @@ import { AssignField, OrderCard } from './order-card';
 import {
   ACTIVE_STATUSES,
   advanceChanges,
-  canCreateOrders,
   STATUS_LABELS,
   StatusAction,
   todayIn,
@@ -38,7 +38,6 @@ export class OrdersBoard {
   private readonly session = inject(SessionStore);
   private readonly toast = inject(ToastService);
 
-  protected readonly role = computed(() => this.session.role()!);
   protected readonly user = computed(() => this.session.user()!);
 
   protected readonly orders = signal<Order[]>([]);
@@ -53,7 +52,7 @@ export class OrdersBoard {
   protected readonly creating = signal(false);
   protected readonly showFinished = signal(false);
 
-  protected readonly canCreate = computed(() => canCreateOrders(this.role()));
+  protected readonly canCreate = computed(() => can(this.user(), 'orders.create'));
 
   private readonly visible = computed(() => {
     const today = todayIn();

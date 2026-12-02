@@ -1,11 +1,11 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { errorMessage } from '../../core/api/api';
+import { can, scopeOf } from '../../core/auth/roles';
 import { SessionStore } from '../../core/auth/session-store';
 import { ToastService } from '../../core/ui/toast.service';
 import { formatMoney } from '../orders/order-rules';
 import { Branch, CatalogApi, CatalogProduct, Category } from './catalog-api';
 import {
-  canDelete,
   countByCategory,
   filterProducts,
   STATUS_FILTERS,
@@ -56,7 +56,7 @@ export class CatalogPage {
   protected readonly editing = signal<CatalogProduct | undefined>(undefined);
   protected readonly creating = signal(false);
 
-  protected readonly canDelete = computed(() => canDelete(this.session.role()!));
+  protected readonly canDelete = computed(() => can(this.user(), 'catalog.delete'));
   protected readonly counts = computed(() => countByCategory(this.products()));
   protected readonly filtered = computed(() =>
     filterProducts(this.products(), {
@@ -233,9 +233,16 @@ export class CatalogPage {
 
   private async loadBranches(): Promise<void> {
     try {
+      const scope = scopeOf(this.user());
       const restaurante = this.user().restaurante_id;
       const all = await this.api.branches();
-      this.branches.set(restaurante ? all.filter((b) => b.restaurante_id === restaurante) : all);
+      this.branches.set(
+        scope === 'platform'
+          ? all
+          : restaurante
+            ? all.filter((b) => b.restaurante_id === restaurante)
+            : [],
+      );
       if (this.branches().length === 1) this.chooseBranch(String(this.branches()[0].id));
     } catch (e) {
       this.error.set(errorMessage(e));

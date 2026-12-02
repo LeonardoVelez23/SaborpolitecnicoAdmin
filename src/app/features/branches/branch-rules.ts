@@ -1,9 +1,6 @@
-import { StaffUser } from '../../core/auth/session-store';
 import { DayKey, Schedule, TimeRange } from './branches-api';
 
-/** Reglas puras de sucursales: alcance, coordenadas y horario (RF-36, RN-21, RN-24). */
-
-export type AdminScope = 'platform' | 'restaurant' | 'branch' | 'none';
+/** Reglas puras de sucursales: coordenadas y horario (RF-36). */
 
 export const COORDINATES_HELP =
   'En Google Maps, mantén presionado el local y copia las coordenadas';
@@ -40,35 +37,6 @@ export interface DayScheduleDraft {
   start: string;
   end: string;
   extraRanges: TimeRange[];
-}
-
-/** Alcance del administrador según cargo y asignaciones (RN-21, RN-24). */
-export function adminScope(
-  user: Pick<StaffUser, 'rol' | 'cargo' | 'restaurante_id' | 'sucursal_id'> | undefined,
-): AdminScope {
-  if (!user || user.rol !== 'admin') return 'none';
-  const cargo = user.cargo?.trim().toLowerCase() ?? '';
-  if (cargo === 'superadmin' || (user.restaurante_id == null && user.sucursal_id == null)) {
-    return 'platform';
-  }
-  if (cargo === 'admin_restaurante' || user.sucursal_id == null) {
-    return 'restaurant';
-  }
-  return 'branch';
-}
-
-/** `superadmin` y `admin_restaurante` pueden crear sucursales y editar todos sus datos. */
-export function canManageBranches(
-  user: Pick<StaffUser, 'rol' | 'cargo' | 'restaurante_id' | 'sucursal_id'> | undefined,
-): boolean {
-  const scope = adminScope(user);
-  return scope === 'platform' || scope === 'restaurant';
-}
-
-export function isSuperadmin(
-  user: Pick<StaffUser, 'rol' | 'cargo' | 'restaurante_id' | 'sucursal_id'> | undefined,
-): boolean {
-  return adminScope(user) === 'platform';
 }
 
 /**

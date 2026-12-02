@@ -10,6 +10,7 @@ import {
   signal,
 } from '@angular/core';
 import { errorMessage } from '../../core/api/api';
+import { can, scopeOf } from '../../core/auth/roles';
 import { SessionStore } from '../../core/auth/session-store';
 import { ToastService } from '../../core/ui/toast.service';
 import { ClientBlockDialog, ClientBlockTarget } from './client-block-dialog';
@@ -22,13 +23,11 @@ import {
 } from './clients-api';
 import {
   AFFILIATION_LABELS,
-  canBlockClients,
   CLIENT_STATUS_FILTERS,
   ClientStatusFilter,
   filterClientsByStatus,
   formatAffiliationDate,
   formatClientName,
-  isPlatformAdmin,
   maskIdentification,
   sortClients,
 } from './clients-rules';
@@ -49,8 +48,8 @@ export class ClientsPage {
   private readonly injector = inject(Injector);
 
   private readonly user = computed(() => this.session.user());
-  protected readonly superadmin = computed(() => isPlatformAdmin(this.user()));
-  protected readonly canBlock = computed(() => canBlockClients(this.user()));
+  protected readonly superadmin = computed(() => scopeOf(this.user()) === 'platform');
+  protected readonly canBlock = computed(() => can(this.user(), 'clients.block'));
 
   private dialogOpener: { trigger: HTMLElement | null; actionKey: string } | undefined;
 

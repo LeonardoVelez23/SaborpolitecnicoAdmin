@@ -1,11 +1,11 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { errorMessage } from '../../core/api/api';
+import { can, scopeOf } from '../../core/auth/roles';
 import { SessionStore } from '../../core/auth/session-store';
 import { ToastService } from '../../core/ui/toast.service';
 import { formatMoney } from '../orders/order-rules';
 import { BranchOption, DiningTable, TablesApi } from './tables-api';
 import {
-  canDeleteTable,
   filterTables,
   MAX_TABLE_NAME,
   sortTables,
@@ -50,7 +50,7 @@ export class TablesPage {
   protected readonly confirmingId = signal<number | undefined>(undefined);
   protected readonly busy = signal<number | 'create' | undefined>(undefined);
 
-  protected readonly canDelete = computed(() => canDeleteTable(this.session.role()!));
+  protected readonly canDelete = computed(() => can(this.user(), 'tables.delete'));
   protected readonly filtered = computed(() =>
     filterTables(this.tables(), this.text(), this.status()),
   );
@@ -202,9 +202,16 @@ export class TablesPage {
 
   private async loadBranches(): Promise<void> {
     try {
+      const scope = scopeOf(this.user());
       const restaurante = this.user().restaurante_id;
       const all = await this.api.branches();
-      this.branches.set(restaurante ? all.filter((b) => b.restaurante_id === restaurante) : all);
+      this.branches.set(
+        scope === 'platform'
+          ? all
+          : restaurante
+            ? all.filter((b) => b.restaurante_id === restaurante)
+            : [],
+      );
       if (this.branches().length === 1) this.chooseBranch(String(this.branches()[0].id));
     } catch (e) {
       this.error.set(errorMessage(e));

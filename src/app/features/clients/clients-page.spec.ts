@@ -333,6 +333,16 @@ describe('ClientsPage', () => {
     expect(el.querySelector('dialog')).toBeNull();
   });
 
+  it('un admin sin restaurante ni sucursal asignados no entra a la vista de plataforma', async () => {
+    const { el } = await render(
+      { rol: 'admin', cargo: 'admin', restaurante_id: null, sucursal_id: null },
+      [],
+    );
+    backend.expectNone(`${API}/restaurantes`);
+    expect(el.textContent).not.toContain('Vista de plataforma');
+    expect(el.textContent).toContain('Clientes afiliados');
+  });
+
   it('personal no admin consulta y busca clientes pero no ve acciones de bloqueo', async () => {
     const { fixture, el } = await render({
       rol: 'cajero',

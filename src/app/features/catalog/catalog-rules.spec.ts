@@ -1,6 +1,5 @@
 import { CatalogProduct } from './catalog-api';
 import {
-  canDelete,
   countByCategory,
   filterProducts,
   IMAGE_CODE_PATTERN,
@@ -31,12 +30,6 @@ describe('reglas del catálogo', () => {
     expect(imageCodeFrom('  Piña Colada (500 ml) ')).toBe('pina_colada_500_ml');
     expect(imageCodeFrom('Canastitas de Verde con Camarón')).toMatch(IMAGE_CODE_PATTERN);
     expect(imageCodeFrom('a'.repeat(80)).length).toBe(60);
-  });
-
-  it('solo el admin elimina', () => {
-    expect(canDelete('admin')).toBe(true);
-    expect(canDelete('cajero')).toBe(false);
-    expect(canDelete('empleado')).toBe(false);
   });
 
   it('clasifica el stock', () => {

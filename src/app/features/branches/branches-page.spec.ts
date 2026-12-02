@@ -300,4 +300,16 @@ describe('BranchesPage', () => {
     });
     await fixture.whenStable();
   });
+
+  it('un admin sin restaurante ni sucursal asignados no sube a plataforma ni gestiona sucursales', async () => {
+    const { el } = await render({
+      rol: 'admin',
+      cargo: 'admin',
+      restaurante_id: null,
+      sucursal_id: null,
+    });
+    backend.expectNone(`${API}/restaurantes`);
+    expect(el.querySelector('.btn--primary')).toBeNull();
+    expect(el.querySelector('[aria-label="Desactivar Principal"]')).toBeNull();
+  });
 });

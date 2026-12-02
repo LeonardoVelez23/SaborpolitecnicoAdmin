@@ -1,4 +1,4 @@
-import { StaffRole } from '../../core/auth/roles';
+import { can, RoleSubject } from '../../core/auth/roles';
 import {
   Order,
   OrderStatus,
@@ -44,25 +44,6 @@ export const METHOD_LABELS: Record<PaymentMethod, string> = {
   transferencia: 'Transferencia',
 };
 
-/** Roles que pueden cambiar el estado de un pedido (PUT /pedidos/:id). */
-const CAN_UPDATE: readonly StaffRole[] = ['admin', 'empleado', 'cajero', 'cocinero'];
-/** Roles que cobran y cancelan. */
-const CASHIER: readonly StaffRole[] = ['admin', 'empleado', 'cajero'];
-/** Roles que crean pedidos asistidos (POST /pedidos). */
-const CAN_CREATE: readonly StaffRole[] = ['admin', 'empleado', 'cajero', 'mesero'];
-
-export function canUpdateOrders(role: StaffRole): boolean {
-  return CAN_UPDATE.includes(role);
-}
-
-export function canCharge(role: StaffRole): boolean {
-  return CASHIER.includes(role);
-}
-
-export function canCreateOrders(role: StaffRole): boolean {
-  return CAN_CREATE.includes(role);
-}
-
 export function isFinal(status: OrderStatus): boolean {
   return FINAL_STATUSES.includes(status);
 }
@@ -99,27 +80,22 @@ export function nextActions(status: OrderStatus): StatusAction[] {
 export function advanceChanges(
   order: Order,
   to: OrderStatus,
-  me: { id: number; rol: StaffRole },
+  me: { id: number } & RoleSubject,
 ): OrderUpdate {
   const changes: OrderUpdate = { estado: to };
   if (to !== 'cancelado' && order.empleado_id === null) changes.empleado_id = me.id;
-  if (to === 'en preparación' && order.empleado_preparacion_id === null && me.rol === 'cocinero') {
+  if (
+    to === 'en preparación' &&
+    order.empleado_preparacion_id === null &&
+    can(me, 'orders.prepare')
+  ) {
     changes.empleado_preparacion_id = me.id;
   }
   return changes;
 }
 
-export function canCancel(order: Order, role: StaffRole): boolean {
-  return CASHIER.includes(role) && !isFinal(order.estado);
-}
-
 /** Se cobra en caja desde confirmado, nunca cancelado, si no hay pago aprobado o reembolsado (RN-10). */
-export function canChargeOrder(
-  order: Order,
-  payment: Payment | undefined,
-  role: StaffRole,
-): boolean {
-  if (!canCharge(role)) return false;
+export function isOrderChargeable(order: Order, payment: Payment | undefined): boolean {
   if (order.estado === 'solicitado' || order.estado === 'cancelado') return false;
   return !payment || payment.estado === 'pendiente' || payment.estado === 'rechazado';
 }

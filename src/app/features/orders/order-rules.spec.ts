@@ -1,10 +1,7 @@
 import {
   advanceChanges,
-  canCancel,
-  canChargeOrder,
-  canCreateOrders,
-  canUpdateOrders,
   formatElapsed,
+  isOrderChargeable,
   nextActions,
   referenceRequired,
   todayIn,
@@ -48,28 +45,17 @@ describe('reglas del tablero de pedidos', () => {
     });
   });
 
-  it('respeta los permisos por rol', () => {
-    expect(canUpdateOrders('cocinero')).toBe(true);
-    expect(canUpdateOrders('mesero')).toBe(false);
-    expect(canCreateOrders('mesero')).toBe(true);
-    expect(canCreateOrders('cocinero')).toBe(false);
-    expect(canCancel(order(), 'cocinero')).toBe(false);
-    expect(canCancel(order(), 'cajero')).toBe(true);
-    expect(canCancel(order({ estado: 'entregado' }), 'admin')).toBe(false);
-  });
-
   it('se cobra desde confirmado y sin pago aprobado (RN-10)', () => {
-    expect(canChargeOrder(order(), undefined, 'cajero')).toBe(false);
-    expect(canChargeOrder(order({ estado: 'confirmado' }), undefined, 'cajero')).toBe(true);
-    expect(canChargeOrder(order({ estado: 'listo' }), payment(), 'cajero')).toBe(true);
-    expect(
-      canChargeOrder(order({ estado: 'listo' }), payment({ estado: 'aprobado' }), 'cajero'),
-    ).toBe(false);
-    expect(
-      canChargeOrder(order({ estado: 'listo' }), payment({ estado: 'reembolsado' }), 'admin'),
-    ).toBe(false);
-    expect(canChargeOrder(order({ estado: 'cancelado' }), undefined, 'admin')).toBe(false);
-    expect(canChargeOrder(order({ estado: 'listo' }), undefined, 'cocinero')).toBe(false);
+    expect(isOrderChargeable(order(), undefined)).toBe(false);
+    expect(isOrderChargeable(order({ estado: 'confirmado' }), undefined)).toBe(true);
+    expect(isOrderChargeable(order({ estado: 'listo' }), payment())).toBe(true);
+    expect(isOrderChargeable(order({ estado: 'listo' }), payment({ estado: 'aprobado' }))).toBe(
+      false,
+    );
+    expect(isOrderChargeable(order({ estado: 'listo' }), payment({ estado: 'reembolsado' }))).toBe(
+      false,
+    );
+    expect(isOrderChargeable(order({ estado: 'cancelado' }), undefined)).toBe(false);
   });
 
   it('exige referencia con tarjeta o transferencia (RN-14)', () => {

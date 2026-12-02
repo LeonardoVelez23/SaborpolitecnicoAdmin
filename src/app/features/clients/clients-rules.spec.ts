@@ -1,11 +1,8 @@
-import { staffUser } from '../../core/auth/testing';
 import { AffiliatedClient } from './clients-api';
 import {
-  canBlockClients,
   filterClientsByStatus,
   formatAffiliationDate,
   formatClientName,
-  isPlatformAdmin,
   maskIdentification,
   MAX_BLOCK_REASON,
   sortClients,
@@ -32,44 +29,6 @@ function client(overrides: Partial<AffiliatedClient>): AffiliatedClient {
     ...overrides,
   };
 }
-
-describe('clients-rules: permisos y alcance', () => {
-  it('detecta superadmin por cargo o sin restaurante ni sucursal asignados', () => {
-    expect(
-      isPlatformAdmin(
-        staffUser({ rol: 'admin', cargo: 'superadmin', restaurante_id: null, sucursal_id: null }),
-      ),
-    ).toBe(true);
-    expect(
-      isPlatformAdmin(
-        staffUser({ rol: 'admin', cargo: 'admin', restaurante_id: null, sucursal_id: null }),
-      ),
-    ).toBe(true);
-    expect(
-      isPlatformAdmin(
-        staffUser({
-          rol: 'admin',
-          cargo: 'admin_restaurante',
-          restaurante_id: 1,
-          sucursal_id: null,
-        }),
-      ),
-    ).toBe(false);
-    expect(
-      isPlatformAdmin(staffUser({ rol: 'cajero', restaurante_id: null, sucursal_id: null })),
-    ).toBe(false);
-    expect(isPlatformAdmin(undefined)).toBe(false);
-  });
-
-  it('solo el rol admin puede bloquear o desbloquear clientes', () => {
-    expect(canBlockClients(staffUser({ rol: 'admin' }))).toBe(true);
-    expect(canBlockClients(staffUser({ rol: 'cajero' }))).toBe(false);
-    expect(canBlockClients(staffUser({ rol: 'empleado' }))).toBe(false);
-    expect(canBlockClients(staffUser({ rol: 'mesero' }))).toBe(false);
-    expect(canBlockClients(staffUser({ rol: 'cocinero' }))).toBe(false);
-    expect(canBlockClients(undefined)).toBe(false);
-  });
-});
 
 describe('clients-rules: formato y validación', () => {
   it('construye el nombre completo y soporta valores vacíos', () => {

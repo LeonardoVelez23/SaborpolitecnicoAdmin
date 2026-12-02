@@ -1,6 +1,19 @@
 /** Roles del personal (el backend los deriva del cargo). */
 export type StaffRole = 'admin' | 'empleado' | 'cajero' | 'cocinero' | 'mesero';
 
+/** Niveles de alcance del personal (espejo de `nivelDeCargo` en el backend, RN-21). */
+export type AccessScope = 'platform' | 'restaurant' | 'branch' | 'none';
+
+/** Datos mínimos del usuario para evaluar alcance y permisos. */
+export interface RoleSubject {
+  readonly rol: StaffRole;
+  readonly cargo?: string | null;
+}
+
+/** Cargos con alcance mayor que una sucursal (DERCAS 12, `backend/src/utils/roles.js`). */
+export const CARGO_SUPERADMIN = 'superadmin';
+export const CARGO_ADMIN_RESTAURANTE = 'admin_restaurante';
+
 export const STAFF_ROLES: readonly StaffRole[] = [
   'admin',
   'empleado',
@@ -21,11 +34,103 @@ export const ROLE_LABELS: Record<StaffRole, string> = {
   mesero: 'Mesero',
 };
 
-/** Roles con acceso a reportes, historial y catálogo (DERCAS 8.1). */
+// ------------------------------------------------------------ Grupos de roles
+
+/** Solo administradores (sucursales, empleados, borrados y bloqueos). */
+export const ADMIN_ROLES: readonly StaffRole[] = ['admin'];
+
+/** Roles de caja y gestión: reportes, historial, catálogo, mesas, cobro y cancelación (CAJA en OpenAPI). */
 export const GESTION: readonly StaffRole[] = ['admin', 'empleado', 'cajero'];
 
-/** Roles con acceso a la consulta de clientes afiliados (RF-44, GET /clientes). */
+/** Roles con atención al cliente: consulta de clientes afiliados y pedidos asistidos (RF-15, RF-44). */
 export const CLIENTES_ROLES: readonly StaffRole[] = ['admin', 'empleado', 'cajero', 'mesero'];
+
+/** Roles que avanzan estados y asignan responsables en el tablero de pedidos. */
+export const OPERACION_PEDIDOS_ROLES: readonly StaffRole[] = [
+  'admin',
+  'empleado',
+  'cajero',
+  'cocinero',
+];
+
+/** Roles de cocina: se asignan automáticamente como preparadores al pasar a preparación. */
+export const COCINA_ROLES: readonly StaffRole[] = ['cocinero'];
+
+// ---------------------------------------------------------- Grupos de alcance
+
+/** Alcance de plataforma completa (`superadmin`). */
+export const PLATFORM_SCOPES: readonly AccessScope[] = ['platform'];
+
+/** Alcances por encima de una sola sucursal (`superadmin` y `admin_restaurante`). */
+export const MULTI_BRANCH_SCOPES: readonly AccessScope[] = ['platform', 'restaurant'];
+
+// --------------------------------------------------------- Alcance y permisos
+
+/**
+ * Alcance del usuario calculado SOLO a partir del cargo (RN-21, espejo de `nivelDeCargo`):
+ * `superadmin` → `platform`, `admin_restaurante` → `restaurant`, cualquier otro cargo → `branch`.
+ * Un usuario sin restaurante o sucursal asignada NO asciende a `platform` ni a `restaurant`.
+ */
+export function scopeOf(user: RoleSubject | null | undefined): AccessScope {
+  if (!user || !isStaffRole(user.rol)) return 'none';
+  const cargo = user.cargo?.trim().toLowerCase() ?? '';
+  if (cargo === CARGO_SUPERADMIN) return 'platform';
+  if (cargo === CARGO_ADMIN_RESTAURANTE) return 'restaurant';
+  return 'branch';
+}
+
+export interface PermissionRule {
+  readonly roles: readonly StaffRole[];
+  /** Alcances admitidos; si se omite, cualquier alcance de personal válido basta. */
+  readonly scopes?: readonly AccessScope[];
+}
+
+/**
+ * Tabla declarativa de permisos por acción (OCP: agregar una acción = una fila).
+ * Alineada con `x-roles` y las reglas de alcance (RN-21, RN-24, RN-28) en `openapi.js`.
+ */
+export const PERMISSIONS = {
+  // Pedidos y pagos (RF-15 a RF-21, RF-23)
+  'orders.create': { roles: CLIENTES_ROLES },
+  'orders.update': { roles: OPERACION_PEDIDOS_ROLES },
+  'orders.cancel': { roles: GESTION },
+  'orders.charge': { roles: GESTION },
+  'orders.prepare': { roles: COCINA_ROLES },
+  'orders.delete': { roles: ADMIN_ROLES },
+
+  // Catálogo: categorías y productos (RF-09 a RF-12)
+  'catalog.manage': { roles: GESTION },
+  'catalog.delete': { roles: ADMIN_ROLES },
+
+  // Mesas (RF-55, RF-56)
+  'tables.manage': { roles: GESTION },
+  'tables.delete': { roles: ADMIN_ROLES },
+
+  // Clientes (RF-44, RN-26 a RN-28)
+  'clients.view': { roles: CLIENTES_ROLES },
+  'clients.block': { roles: ADMIN_ROLES },
+  'clients.delete': { roles: ADMIN_ROLES, scopes: PLATFORM_SCOPES },
+
+  // Sucursales y restaurantes (RF-35, RF-36, RN-24)
+  'branches.view': { roles: ADMIN_ROLES },
+  'branches.manage': { roles: ADMIN_ROLES, scopes: MULTI_BRANCH_SCOPES },
+  'restaurants.manage': { roles: ADMIN_ROLES, scopes: PLATFORM_SCOPES },
+
+  // Empleados y reportes (RF-07, RF-29 a RF-34)
+  'employees.manage': { roles: ADMIN_ROLES },
+  'reports.view': { roles: GESTION },
+} as const satisfies Record<string, PermissionRule>;
+
+export type Action = keyof typeof PERMISSIONS;
+
+/** Indica si `user` tiene permiso (rol y, cuando aplica, alcance) para ejecutar `action`. */
+export function can(user: RoleSubject | null | undefined, action: Action): boolean {
+  if (!user || !isStaffRole(user.rol)) return false;
+  const rule: PermissionRule = PERMISSIONS[action];
+  if (!rule.roles.includes(user.rol)) return false;
+  if (rule.scopes && !rule.scopes.includes(scopeOf(user))) return false;
+  return true;
+}
 
 export interface MenuItem {
   readonly path: string;
@@ -41,8 +146,8 @@ export const MENU: readonly MenuItem[] = [
   { path: '/historial', label: 'Historial', roles: GESTION },
   { path: '/productos', label: 'Productos', roles: GESTION },
   { path: '/clientes', label: 'Clientes', roles: CLIENTES_ROLES },
-  { path: '/sucursales', label: 'Sucursales', roles: ['admin'] },
-  { path: '/usuarios', label: 'Usuarios', roles: ['admin'] },
+  { path: '/sucursales', label: 'Sucursales', roles: ADMIN_ROLES },
+  { path: '/usuarios', label: 'Usuarios', roles: ADMIN_ROLES },
 ];
 
 export const PROFILE_ITEM: MenuItem = { path: '/perfil', label: 'Mi perfil', roles: STAFF_ROLES };

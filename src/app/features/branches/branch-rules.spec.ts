@@ -1,10 +1,6 @@
-import { staffUser } from '../../core/auth/testing';
 import {
-  adminScope,
-  canManageBranches,
   draftToSchedule,
   formatCoordinates,
-  isSuperadmin,
   parseCoordinatePair,
   scheduleToDraft,
   toCoordinatePayload,
@@ -78,40 +74,7 @@ describe('branch-rules: coordenadas', () => {
   });
 });
 
-describe('branch-rules: alcance y horario', () => {
-  it('distingue superadmin, admin de restaurante y admin de sucursal', () => {
-    const superAdmin = staffUser({
-      rol: 'admin',
-      cargo: 'superadmin',
-      restaurante_id: null,
-      sucursal_id: null,
-    });
-    const restAdmin = staffUser({
-      rol: 'admin',
-      cargo: 'admin_restaurante',
-      restaurante_id: 1,
-      sucursal_id: null,
-    });
-    const branchAdmin = staffUser({
-      rol: 'admin',
-      cargo: 'admin',
-      restaurante_id: 1,
-      sucursal_id: 2,
-    });
-
-    expect(adminScope(superAdmin)).toBe('platform');
-    expect(isSuperadmin(superAdmin)).toBe(true);
-    expect(canManageBranches(superAdmin)).toBe(true);
-
-    expect(adminScope(restAdmin)).toBe('restaurant');
-    expect(isSuperadmin(restAdmin)).toBe(false);
-    expect(canManageBranches(restAdmin)).toBe(true);
-
-    expect(adminScope(branchAdmin)).toBe('branch');
-    expect(canManageBranches(branchAdmin)).toBe(false);
-    expect(adminScope(staffUser({ rol: 'cajero' }))).toBe('none');
-  });
-
+describe('branch-rules: horario', () => {
   it('convierte y valida el horario de atención', () => {
     const empty = scheduleToDraft(null);
     expect(empty.unrestricted).toBe(true);
