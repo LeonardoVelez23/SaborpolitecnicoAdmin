@@ -1,4 +1,5 @@
 import {
+  actionsFor,
   advanceChanges,
   formatElapsed,
   isOrderChargeable,
@@ -42,6 +43,33 @@ describe('reglas del tablero de pedidos', () => {
       advanceChanges(order({ empleado_id: 2 }), 'en preparación', { id: 5, rol: 'cajero' }),
     ).toEqual({
       estado: 'en preparación',
+    });
+  });
+
+  it('el mesero solo tiene la acción "Marcar entregado" cuando el pedido está listo (RN-40)', () => {
+    const mesero = { rol: 'mesero' as const, cargo: 'mesero' };
+    expect(actionsFor('solicitado', mesero)).toEqual([]);
+    expect(actionsFor('confirmado', mesero)).toEqual([]);
+    expect(actionsFor('en preparación', mesero)).toEqual([]);
+    expect(actionsFor('listo', mesero)).toEqual([
+      { label: 'Marcar entregado', to: 'entregado', permission: 'orders.deliver' },
+    ]);
+    expect(actionsFor('entregado', mesero)).toEqual([]);
+    expect(actionsFor('cancelado', mesero)).toEqual([]);
+
+    const cajero = { rol: 'cajero' as const, cargo: 'cajero' };
+    expect(actionsFor('listo', cajero).map((a) => a.label)).toEqual(['Marcar entregado']);
+    expect(actionsFor('confirmado', cajero).map((a) => a.to)).toEqual(['en preparación']);
+  });
+
+  it('al entregar como mesero envía únicamente { estado: "entregado" } sin asignar responsable (RN-40)', () => {
+    expect(
+      advanceChanges(order({ estado: 'listo', empleado_id: null }), 'entregado', {
+        id: 8,
+        rol: 'mesero',
+      }),
+    ).toEqual({
+      estado: 'entregado',
     });
   });
 

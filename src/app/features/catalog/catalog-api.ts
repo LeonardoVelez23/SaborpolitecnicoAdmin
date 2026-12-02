@@ -36,22 +36,11 @@ export interface ProductInput {
   imagen_codigo: string | null;
 }
 
-export interface Branch {
-  id: number;
-  nombre: string;
-  restaurante_id: number;
-  restaurante?: { id: number; nombre: string } | null;
-}
-
-/** Categorías, productos y sucursales del catálogo (RF-09 a RF-12). */
+/** Categorías y productos del catálogo (RF-09 a RF-12). */
 @Injectable({ providedIn: 'root' })
 export class CatalogApi {
   private readonly http = inject(HttpClient);
   private readonly baseUrl = inject(API_BASE_URL);
-
-  branches(): Promise<Branch[]> {
-    return data(this.http.get<ApiResponse<Branch[]>>(`${this.baseUrl}/sucursales`));
-  }
 
   categories(sucursalId: number): Promise<Category[]> {
     return data(

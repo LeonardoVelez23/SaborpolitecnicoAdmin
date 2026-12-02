@@ -1,4 +1,4 @@
-import { can, RoleSubject } from '../../core/auth/roles';
+import { Action, can, RoleSubject } from '../../core/auth/roles';
 import {
   Order,
   OrderStatus,
@@ -10,7 +10,7 @@ import {
 
 /**
  * Reglas del tablero, puras y probadas. Reflejan las de la API (RN-01 a RN-04,
- * RN-10, RN-14): el panel solo ofrece lo que el backend va a aceptar.
+ * RN-10, RN-14, RN-40): el panel solo ofrece lo que el backend va a aceptar.
  */
 
 export const ACTIVE_STATUSES: readonly OrderStatus[] = [
@@ -51,6 +51,7 @@ export function isFinal(status: OrderStatus): boolean {
 export interface StatusAction {
   readonly label: string;
   readonly to: OrderStatus;
+  readonly permission: Action;
 }
 
 /** Avances posibles desde cada estado (sin cancelar), en el orden en que se ofrecen. */
@@ -58,24 +59,31 @@ export function nextActions(status: OrderStatus): StatusAction[] {
   switch (status) {
     case 'solicitado':
       return [
-        { label: 'Confirmar', to: 'confirmado' },
-        { label: 'Pasar a preparación', to: 'en preparación' },
+        { label: 'Confirmar', to: 'confirmado', permission: 'orders.update' },
+        { label: 'Pasar a preparación', to: 'en preparación', permission: 'orders.update' },
       ];
     case 'confirmado':
-      return [{ label: 'Iniciar preparación', to: 'en preparación' }];
+      return [{ label: 'Iniciar preparación', to: 'en preparación', permission: 'orders.update' }];
     case 'en preparación':
-      return [{ label: 'Marcar listo', to: 'listo' }];
+      return [{ label: 'Marcar listo', to: 'listo', permission: 'orders.update' }];
     case 'listo':
-      return [{ label: 'Entregar', to: 'entregado' }];
+      return [{ label: 'Marcar entregado', to: 'entregado', permission: 'orders.deliver' }];
     default:
       return [];
   }
 }
 
+/** Acciones de avance disponibles para `user` según su permiso (RN-40). */
+export function actionsFor(status: OrderStatus, user: RoleSubject): StatusAction[] {
+  return nextActions(status).filter((action) => can(user, action.permission));
+}
+
 /**
  * Cambios que se envían al avanzar. Desde confirmado el pedido necesita
- * responsable (RN-02): si no tiene, queda quien lo avanza. Al pasar a
- * preparación, un cocinero sin preparador asignado queda como preparador.
+ * responsable (RN-02): si no tiene y el usuario puede actualizar pedidos,
+ * queda quien lo avanza. Quien solo puede entregar (mesero, RN-40) envía
+ * únicamente `{ estado }`. Al pasar a preparación, un cocinero sin preparador
+ * asignado queda como preparador.
  */
 export function advanceChanges(
   order: Order,
@@ -83,7 +91,9 @@ export function advanceChanges(
   me: { id: number } & RoleSubject,
 ): OrderUpdate {
   const changes: OrderUpdate = { estado: to };
-  if (to !== 'cancelado' && order.empleado_id === null) changes.empleado_id = me.id;
+  if (to !== 'cancelado' && order.empleado_id === null && can(me, 'orders.update')) {
+    changes.empleado_id = me.id;
+  }
   if (
     to === 'en preparación' &&
     order.empleado_preparacion_id === null &&

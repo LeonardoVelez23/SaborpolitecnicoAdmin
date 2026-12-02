@@ -19,22 +19,11 @@ export interface TableUpdateInput {
   activa?: boolean;
 }
 
-export interface BranchOption {
-  id: number;
-  nombre: string;
-  restaurante_id: number;
-  restaurante?: { id: number; nombre: string } | null;
-}
-
 /** Mesas de una sucursal (M9: RF-55, RF-56). */
 @Injectable({ providedIn: 'root' })
 export class TablesApi {
   private readonly http = inject(HttpClient);
   private readonly baseUrl = inject(API_BASE_URL);
-
-  branches(): Promise<BranchOption[]> {
-    return data(this.http.get<ApiResponse<BranchOption[]>>(`${this.baseUrl}/sucursales`));
-  }
 
   list(sucursalId: number, includeInactive = true): Promise<DiningTable[]> {
     let params = new HttpParams().set('sucursal_id', sucursalId);

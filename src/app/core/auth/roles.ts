@@ -53,6 +53,9 @@ export const OPERACION_PEDIDOS_ROLES: readonly StaffRole[] = [
   'cocinero',
 ];
 
+/** Roles que pueden marcar como entregado un pedido listo (RN-40). */
+export const ENTREGA_PEDIDOS_ROLES: readonly StaffRole[] = [...OPERACION_PEDIDOS_ROLES, 'mesero'];
+
 /** Roles de cocina: se asignan automáticamente como preparadores al pasar a preparación. */
 export const COCINA_ROLES: readonly StaffRole[] = ['cocinero'];
 
@@ -79,6 +82,11 @@ export function scopeOf(user: RoleSubject | null | undefined): AccessScope {
   return 'branch';
 }
 
+/** Indica si el alcance del usuario abarca varias sucursales (`superadmin` o `admin_restaurante`, RN-21). */
+export function isMultiBranch(user: RoleSubject | null | undefined): boolean {
+  return MULTI_BRANCH_SCOPES.includes(scopeOf(user));
+}
+
 export interface PermissionRule {
   readonly roles: readonly StaffRole[];
   /** Alcances admitidos; si se omite, cualquier alcance de personal válido basta. */
@@ -90,9 +98,10 @@ export interface PermissionRule {
  * Alineada con `x-roles` y las reglas de alcance (RN-21, RN-24, RN-28) en `openapi.js`.
  */
 export const PERMISSIONS = {
-  // Pedidos y pagos (RF-15 a RF-21, RF-23)
+  // Pedidos y pagos (RF-15 a RF-21, RF-23, RN-40)
   'orders.create': { roles: CLIENTES_ROLES },
   'orders.update': { roles: OPERACION_PEDIDOS_ROLES },
+  'orders.deliver': { roles: ENTREGA_PEDIDOS_ROLES },
   'orders.cancel': { roles: GESTION },
   'orders.charge': { roles: GESTION },
   'orders.prepare': { roles: COCINA_ROLES },

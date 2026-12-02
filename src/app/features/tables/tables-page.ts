@@ -1,10 +1,11 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { errorMessage } from '../../core/api/api';
-import { can, scopeOf } from '../../core/auth/roles';
+import { can } from '../../core/auth/roles';
 import { SessionStore } from '../../core/auth/session-store';
+import { BranchContext } from '../../core/branches/branch-context';
 import { ToastService } from '../../core/ui/toast.service';
 import { formatMoney } from '../orders/order-rules';
-import { BranchOption, DiningTable, TablesApi } from './tables-api';
+import { DiningTable, TablesApi } from './tables-api';
 import {
   filterTables,
   MAX_TABLE_NAME,
@@ -25,18 +26,15 @@ export class TablesPage {
   private readonly api = inject(TablesApi);
   private readonly session = inject(SessionStore);
   private readonly toast = inject(ToastService);
+  protected readonly branch = inject(BranchContext);
 
   private readonly user = computed(() => this.session.user()!);
-  /** Sucursal fija del personal; si no tiene, elige una de su alcance. */
-  protected readonly ownBranch = computed(() => this.user().sucursal_id ?? undefined);
-  protected readonly branches = signal<BranchOption[]>([]);
-  protected readonly chosenBranch = signal<number | undefined>(undefined);
-  protected readonly branchId = computed(() => this.ownBranch() ?? this.chosenBranch());
 
   protected readonly tables = signal<DiningTable[]>([]);
   protected readonly loading = signal(false);
   protected readonly loaded = signal(false);
   protected readonly error = signal<string | undefined>(undefined);
+  protected readonly displayError = computed(() => this.branch.error() ?? this.error());
 
   protected readonly text = signal('');
   protected readonly status = signal<TableStatusFilter>('todas');
@@ -61,12 +59,15 @@ export class TablesPage {
   protected readonly formatMoney = formatMoney;
 
   constructor() {
-    if (this.ownBranch()) void this.load();
-    else void this.loadBranches();
+    if (this.branch.canSelect()) {
+      void this.initMultiBranch();
+    } else if (this.branch.branchId()) {
+      void this.load();
+    }
   }
 
   protected async load(): Promise<void> {
-    const id = this.branchId();
+    const id = this.branch.branchId();
     if (!id) return;
     this.loading.set(true);
     try {
@@ -81,11 +82,17 @@ export class TablesPage {
     }
   }
 
+  protected retry(): void {
+    if (this.branch.canSelect() && !this.branch.loaded()) void this.initMultiBranch();
+    else void this.load();
+  }
+
   protected chooseBranch(value: string): void {
-    this.chosenBranch.set(value ? Number(value) : undefined);
+    this.branch.choose(value);
     this.editingId.set(undefined);
     this.confirmingId.set(undefined);
     this.loaded.set(false);
+    this.error.set(undefined);
     void this.load();
   }
 
@@ -97,7 +104,7 @@ export class TablesPage {
 
     this.busy.set('create');
     try {
-      const created = await this.api.create(this.newName().trim(), this.creationBranch());
+      const created = await this.api.create(this.newName().trim(), this.branch.creationBranch());
       this.tables.update((list) =>
         sortTables([
           ...list,
@@ -191,30 +198,12 @@ export class TablesPage {
     }
   }
 
-  /** `sucursal_id` para crear: solo si el usuario no tiene sucursal fija. */
-  protected creationBranch(): number | undefined {
-    return this.ownBranch() ? undefined : this.chosenBranch();
-  }
-
   private replaceTable(table: DiningTable): void {
     this.tables.update((list) => sortTables(list.map((t) => (t.id === table.id ? table : t))));
   }
 
-  private async loadBranches(): Promise<void> {
-    try {
-      const scope = scopeOf(this.user());
-      const restaurante = this.user().restaurante_id;
-      const all = await this.api.branches();
-      this.branches.set(
-        scope === 'platform'
-          ? all
-          : restaurante
-            ? all.filter((b) => b.restaurante_id === restaurante)
-            : [],
-      );
-      if (this.branches().length === 1) this.chooseBranch(String(this.branches()[0].id));
-    } catch (e) {
-      this.error.set(errorMessage(e));
-    }
+  private async initMultiBranch(): Promise<void> {
+    const id = this.branch.loaded() ? this.branch.branchId() : await this.branch.loadBranches();
+    if (id) await this.load();
   }
 }

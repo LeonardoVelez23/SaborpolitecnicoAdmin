@@ -2,6 +2,7 @@ import {
   Action,
   can,
   homeFor,
+  isMultiBranch,
   isStaffRole,
   menuFor,
   PERMISSIONS,
@@ -123,6 +124,18 @@ describe('scopeOf (RN-21, espejo de nivelDeCargo)', () => {
     expect(scopeOf(null)).toBe('none');
     expect(scopeOf({ rol: 'cliente' as StaffRole, cargo: 'superadmin' })).toBe('none');
   });
+
+  it('isMultiBranch es true solo para superadmin y admin_restaurante', () => {
+    expect(isMultiBranch(staffUser({ rol: 'admin', cargo: 'superadmin' }))).toBe(true);
+    expect(isMultiBranch(staffUser({ rol: 'admin', cargo: 'admin_restaurante' }))).toBe(true);
+    expect(isMultiBranch(staffUser({ rol: 'admin', cargo: 'admin', sucursal_id: null }))).toBe(
+      false,
+    );
+    expect(isMultiBranch(staffUser({ rol: 'cajero', cargo: 'cajero', sucursal_id: null }))).toBe(
+      false,
+    );
+    expect(isMultiBranch(undefined)).toBe(false);
+  });
 });
 
 describe('can (tabla declarativa de permisos)', () => {
@@ -184,6 +197,7 @@ describe('can (tabla declarativa de permisos)', () => {
     const expectedByAction: Record<Action, readonly StaffRole[]> = {
       'orders.create': ['admin', 'empleado', 'cajero', 'mesero'],
       'orders.update': ['admin', 'empleado', 'cajero', 'cocinero'],
+      'orders.deliver': ['admin', 'empleado', 'cajero', 'cocinero', 'mesero'],
       'orders.cancel': ['admin', 'empleado', 'cajero'],
       'orders.charge': ['admin', 'empleado', 'cajero'],
       'orders.prepare': ['cocinero'],

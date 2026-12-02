@@ -28,11 +28,17 @@ describe('OrdersBoard', () => {
     backend = TestBed.inject(HttpTestingController);
   });
 
+  const CAJA: StaffRole[] = ['admin', 'empleado', 'cajero'];
+
   async function render(rol: StaffRole, orders: Order[], payments: Payment[] = []) {
     TestBed.inject(SessionStore).start(fakeJwt(3600), staffUser({ id: 5, rol }));
     const fixture = TestBed.createComponent(OrdersBoard);
     backend.expectOne(`${API}/pedidos`).flush({ success: true, data: orders });
-    backend.expectOne(`${API}/pagos`).flush({ success: true, data: payments });
+    if (CAJA.includes(rol)) {
+      backend.expectOne(`${API}/pagos`).flush({ success: true, data: payments });
+    } else {
+      backend.expectNone(`${API}/pagos`);
+    }
     await fixture.whenStable();
     return { fixture, el: fixture.nativeElement as HTMLElement };
   }
@@ -66,13 +72,41 @@ describe('OrdersBoard', () => {
     backend.verify();
   });
 
-  it('el mesero no ve acciones de estado ni cobro, pero sí crea pedidos', async () => {
-    const { el } = await render('mesero', [order({ id: 1, fecha: today, estado: 'confirmado' })]);
+  it('el mesero no ve acciones en pedidos que no están listos, pero sí crea pedidos', async () => {
+    const { el } = await render('mesero', [
+      order({ id: 1, fecha: today, estado: 'solicitado' }),
+      order({ id: 2, fecha: today, estado: 'confirmado' }),
+      order({ id: 3, fecha: today, estado: 'en preparación' }),
+    ]);
     const labels = buttons(el);
+    expect(labels).not.toContain('Confirmar');
     expect(labels).not.toContain('Iniciar preparación');
+    expect(labels).not.toContain('Marcar listo');
+    expect(labels).not.toContain('Marcar entregado');
+    expect(labels).not.toContain('Asignarme');
     expect(labels).not.toContain('Cobrar');
     expect(labels).not.toContain('Cancelar');
     expect(labels).toContain('+ Nuevo pedido');
+  });
+
+  it('el mesero puede marcar como entregado un pedido listo y no ve otras acciones en la tarjeta (RN-40)', async () => {
+    const { fixture, el } = await render('mesero', [
+      order({ id: 4, fecha: today, estado: 'listo', empleado_id: 2 }),
+    ]);
+    const cardButtons = [...el.querySelectorAll('sh-order-card button')].map((b) =>
+      b.textContent?.trim(),
+    );
+    expect(cardButtons).toEqual(['Marcar entregado']);
+
+    el.querySelector<HTMLButtonElement>('sh-order-card button')!.click();
+    const req = backend.expectOne(`${API}/pedidos/4`);
+    expect(req.request.method).toBe('PUT');
+    expect(req.request.body).toEqual({ estado: 'entregado' });
+    req.flush({ success: true, data: order({ id: 4, estado: 'entregado', empleado_id: 2 }) });
+    await fixture.whenStable();
+    backend.expectOne(`${API}/pedidos`).flush({ success: true, data: [] });
+    backend.expectNone(`${API}/pagos`);
+    backend.verify();
   });
 
   it('el cocinero avanza pedidos pero no cancela, cobra ni crea', async () => {

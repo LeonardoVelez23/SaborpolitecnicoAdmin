@@ -1,12 +1,12 @@
 import { ChangeDetectionStrategy, Component, computed, input, output, signal } from '@angular/core';
 import { can, RoleSubject } from '../../core/auth/roles';
 import {
+  actionsFor,
   elapsedMinutes,
   formatElapsed,
   formatMoney,
   isFinal,
   isOrderChargeable,
-  nextActions,
   PAYMENT_LABELS,
   personName,
   StatusAction,
@@ -54,9 +54,7 @@ export class OrderCard {
   protected readonly canUpdate = computed(
     () => can(this.user(), 'orders.update') && !isFinal(this.order().estado),
   );
-  protected readonly actions = computed(() =>
-    this.canUpdate() ? nextActions(this.order().estado) : [],
-  );
+  protected readonly actions = computed(() => actionsFor(this.order().estado, this.user()));
   protected readonly canCancel = computed(
     () => can(this.user(), 'orders.cancel') && !isFinal(this.order().estado),
   );

@@ -108,7 +108,12 @@ export class OrdersBoard {
   protected async load(silent = false): Promise<void> {
     if (!silent) this.loading.set(true);
     try {
-      const [orders, payments] = await Promise.all([this.api.orders(), this.api.payments()]);
+      // Solo caja consulta pagos: GET /pagos es de admin, empleado y cajero, y un
+      // 403 para el mesero o el cocinero no debe dejar el tablero vacío.
+      const payments$ = can(this.user(), 'orders.charge')
+        ? this.api.payments()
+        : Promise.resolve([] as Payment[]);
+      const [orders, payments] = await Promise.all([this.api.orders(), payments$]);
       this.orders.set(orders);
       this.payments.set(new Map(payments.map((p) => [p.pedido_id, p])));
       this.error.set(undefined);

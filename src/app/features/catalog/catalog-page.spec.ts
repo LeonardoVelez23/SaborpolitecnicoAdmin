@@ -58,8 +58,11 @@ describe('CatalogPage', () => {
 
   beforeEach(setup);
 
-  async function render(rol: StaffRole, sucursal_id: number | null = 1) {
-    TestBed.inject(SessionStore).start(fakeJwt(3600), staffUser({ rol, sucursal_id }));
+  async function render(rol: StaffRole, sucursal_id: number | null = 1, cargo?: string | null) {
+    TestBed.inject(SessionStore).start(
+      fakeJwt(3600),
+      staffUser({ rol, sucursal_id, cargo: cargo !== undefined ? cargo : rol }),
+    );
     const fixture = TestBed.createComponent(CatalogPage);
     if (sucursal_id) {
       backend
@@ -138,8 +141,8 @@ describe('CatalogPage', () => {
     expect(el.querySelector('.categories')?.textContent).toContain('Entradas');
   });
 
-  it('sin sucursal propia elige una y la usa', async () => {
-    const { fixture, el } = await render('admin', null);
+  it('admin_restaurante elige una sucursal y la usa', async () => {
+    const { fixture, el } = await render('admin', null, 'admin_restaurante');
     backend.expectOne(`${API}/sucursales`).flush({
       success: true,
       data: [
@@ -158,5 +161,26 @@ describe('CatalogPage', () => {
     backend.expectOne(`${API}/productos?sucursal_id=2`).flush({ success: true, data: [] });
     await fixture.whenStable();
     expect(el.textContent).toContain('Crea una categoría antes de agregar productos.');
+  });
+
+  it('personal sin alcance multi-sucursal y sin sucursal asignada ve aviso y no consulta datos', async () => {
+    const { el } = await render('cajero', null, 'cajero');
+    const status = el.querySelector('[role="status"]');
+    expect(status?.textContent?.trim()).toBe(
+      'No tienes una sucursal asignada. Pide a un administrador que te asigne una.',
+    );
+    expect(el.querySelector('#sucursal')).toBeNull();
+    expect(el.textContent).not.toContain('Elige una sucursal');
+    backend.verify();
+  });
+
+  it('admin de sucursal sin sucursal asignada ve aviso y no ve selector', async () => {
+    const { el } = await render('admin', null, 'admin');
+    const status = el.querySelector('[role="status"]');
+    expect(status?.textContent?.trim()).toBe(
+      'No tienes una sucursal asignada. Pide a un administrador que te asigne una.',
+    );
+    expect(el.querySelector('#sucursal')).toBeNull();
+    backend.verify();
   });
 });

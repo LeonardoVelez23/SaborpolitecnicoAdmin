@@ -1,231 +1,235 @@
-@if (!ownBranch()) {
-  <div class="field branch">
-    <label for="sucursal">Sucursal</label>
-    <select
-      id="sucursal"
-      [value]="chosenBranch() ?? ''"
-      (change)="chooseBranch($any($event.target).value)"
-    >
-      <option value="">Elige una sucursal</option>
-      @for (b of branches(); track b.id) {
-        <option [value]="b.id">
-          {{ b.restaurante?.nombre ? b.restaurante?.nombre + ' · ' : '' }}{{ b.nombre }}
-        </option>
-      }
-    </select>
-  </div>
-}
-
-@if (error(); as message) {
-  <div class="banner banner--error" role="alert">
-    {{ message }}
-    <button type="button" class="link-button" (click)="load()">Reintentar</button>
-  </div>
-}
-
-@if (!branchId()) {
-  <p class="empty">Elige una sucursal para ver y gestionar sus mesas.</p>
-} @else if (loading() && !loaded()) {
-  <p class="empty" role="status">Cargando mesas…</p>
-} @else if (loaded()) {
-  <section class="panel" aria-labelledby="mesas-titulo">
-    <div class="panel__head">
-      <div>
-        <h2 id="mesas-titulo">Mesas de la sucursal</h2>
-        <p class="summary">
-          {{ activeCount() }} activas de {{ tables().length }} · {{ occupiedCount() }} ocupadas
-        </p>
-      </div>
-      <button type="button" class="btn btn--ghost" [disabled]="loading()" (click)="load()">
-        Actualizar
-      </button>
-    </div>
-
-    <form class="create-form" novalidate (submit)="createTable($event)">
-      <div class="field">
-        <label for="nueva-mesa">Nueva mesa</label>
-        <input
-          id="nueva-mesa"
-          type="text"
-          autocomplete="off"
-          placeholder="Ej. Mesa 11 o Terraza 1"
-          [attr.maxlength]="maxNameLength"
-          [value]="newName()"
-          [attr.aria-invalid]="!!createError()"
-          aria-describedby="nueva-mesa-error"
-          (input)="newName.set($any($event.target).value); createError.set(undefined)"
-        />
-        @if (createError(); as msg) {
-          <p id="nueva-mesa-error" class="field__error" role="alert">{{ msg }}</p>
-        }
-      </div>
-      <button
-        type="submit"
-        class="btn btn--primary"
-        [disabled]="busy() === 'create'"
-        [attr.aria-busy]="busy() === 'create'"
+@if (branch.unassigned()) {
+  <p class="banner banner--info" role="status">{{ branch.unassignedMessage }}</p>
+} @else {
+  @if (branch.canSelect()) {
+    <div class="field branch">
+      <label for="sucursal">Sucursal</label>
+      <select
+        id="sucursal"
+        [value]="branch.chosenBranch() ?? ''"
+        (change)="chooseBranch($any($event.target).value)"
       >
-        {{ busy() === 'create' ? 'Creando…' : '+ Crear mesa' }}
-      </button>
-    </form>
-
-    <div class="filters">
-      <div class="field">
-        <label for="buscar-mesa">Buscar</label>
-        <input
-          id="buscar-mesa"
-          type="search"
-          placeholder="Nombre de la mesa"
-          [value]="text()"
-          (input)="text.set($any($event.target).value)"
-        />
-      </div>
-      <div class="field">
-        <label for="estado-mesa">Estado</label>
-        <select
-          id="estado-mesa"
-          [value]="status()"
-          (change)="status.set($any($event.target).value)"
-        >
-          @for (f of statusFilters; track f.value) {
-            <option [value]="f.value">{{ f.label }}</option>
-          }
-        </select>
-      </div>
+        <option value="">Elige una sucursal</option>
+        @for (b of branch.branches(); track b.id) {
+          <option [value]="b.id" [selected]="b.id === branch.chosenBranch()">
+            {{ b.restaurante?.nombre ? b.restaurante?.nombre + ' · ' : '' }}{{ b.nombre }}
+          </option>
+        }
+      </select>
     </div>
+  }
 
-    @if (filtered().length) {
-      <div class="table-wrap">
-        <table>
-          <caption class="sr-only">
-            Mesas de la sucursal
-          </caption>
-          <thead>
-            <tr>
-              <th scope="col">Mesa</th>
-              <th scope="col">Ocupación</th>
-              <th scope="col">Estado</th>
-              <th scope="col"><span class="sr-only">Acciones</span></th>
-            </tr>
-          </thead>
-          <tbody>
-            @for (t of filtered(); track t.id) {
-              <tr [attr.aria-busy]="busy() === t.id">
-                <td>
-                  @if (editingId() === t.id) {
-                    <div class="rename-row">
-                      <input
-                        class="rename-input"
-                        type="text"
-                        [attr.maxlength]="maxNameLength"
-                        [attr.aria-label]="'Nuevo nombre de ' + t.nombre"
-                        [attr.aria-invalid]="!!renameError()"
-                        [value]="renameDraft()"
-                        [disabled]="busy() === t.id"
-                        (input)="
-                          renameDraft.set($any($event.target).value); renameError.set(undefined)
-                        "
-                        (keydown)="onRenameKey($event, t)"
-                      />
-                      <button
-                        type="button"
-                        class="link-button action-btn"
-                        [disabled]="busy() === t.id"
-                        (click)="saveRename(t)"
-                      >
-                        Guardar
-                      </button>
-                      <button
-                        type="button"
-                        class="link-button action-btn"
-                        [disabled]="busy() === t.id"
-                        (click)="cancelRename()"
-                      >
-                        Cancelar
-                      </button>
-                    </div>
-                    @if (renameError(); as msg) {
-                      <p class="field__error" role="alert">{{ msg }}</p>
+  @if (displayError(); as message) {
+    <div class="banner banner--error" role="alert">
+      {{ message }}
+      <button type="button" class="link-button" (click)="retry()">Reintentar</button>
+    </div>
+  }
+
+  @if (!branch.branchId()) {
+    <p class="empty">Elige una sucursal para ver y gestionar sus mesas.</p>
+  } @else if (loading() && !loaded()) {
+    <p class="empty" role="status">Cargando mesas…</p>
+  } @else if (loaded()) {
+    <section class="panel" aria-labelledby="mesas-titulo">
+      <div class="panel__head">
+        <div>
+          <h2 id="mesas-titulo">Mesas de la sucursal</h2>
+          <p class="summary">
+            {{ activeCount() }} activas de {{ tables().length }} · {{ occupiedCount() }} ocupadas
+          </p>
+        </div>
+        <button type="button" class="btn btn--ghost" [disabled]="loading()" (click)="load()">
+          Actualizar
+        </button>
+      </div>
+
+      <form class="create-form" novalidate (submit)="createTable($event)">
+        <div class="field">
+          <label for="nueva-mesa">Nueva mesa</label>
+          <input
+            id="nueva-mesa"
+            type="text"
+            autocomplete="off"
+            placeholder="Ej. Mesa 11 o Terraza 1"
+            [attr.maxlength]="maxNameLength"
+            [value]="newName()"
+            [attr.aria-invalid]="!!createError()"
+            aria-describedby="nueva-mesa-error"
+            (input)="newName.set($any($event.target).value); createError.set(undefined)"
+          />
+          @if (createError(); as msg) {
+            <p id="nueva-mesa-error" class="field__error" role="alert">{{ msg }}</p>
+          }
+        </div>
+        <button
+          type="submit"
+          class="btn btn--primary"
+          [disabled]="busy() === 'create'"
+          [attr.aria-busy]="busy() === 'create'"
+        >
+          {{ busy() === 'create' ? 'Creando…' : '+ Crear mesa' }}
+        </button>
+      </form>
+
+      <div class="filters">
+        <div class="field">
+          <label for="buscar-mesa">Buscar</label>
+          <input
+            id="buscar-mesa"
+            type="search"
+            placeholder="Nombre de la mesa"
+            [value]="text()"
+            (input)="text.set($any($event.target).value)"
+          />
+        </div>
+        <div class="field">
+          <label for="estado-mesa">Estado</label>
+          <select
+            id="estado-mesa"
+            [value]="status()"
+            (change)="status.set($any($event.target).value)"
+          >
+            @for (f of statusFilters; track f.value) {
+              <option [value]="f.value">{{ f.label }}</option>
+            }
+          </select>
+        </div>
+      </div>
+
+      @if (filtered().length) {
+        <div class="table-wrap">
+          <table>
+            <caption class="sr-only">
+              Mesas de la sucursal
+            </caption>
+            <thead>
+              <tr>
+                <th scope="col">Mesa</th>
+                <th scope="col">Ocupación</th>
+                <th scope="col">Estado</th>
+                <th scope="col"><span class="sr-only">Acciones</span></th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (t of filtered(); track t.id) {
+                <tr [attr.aria-busy]="busy() === t.id">
+                  <td>
+                    @if (editingId() === t.id) {
+                      <div class="rename-row">
+                        <input
+                          class="rename-input"
+                          type="text"
+                          [attr.maxlength]="maxNameLength"
+                          [attr.aria-label]="'Nuevo nombre de ' + t.nombre"
+                          [attr.aria-invalid]="!!renameError()"
+                          [value]="renameDraft()"
+                          [disabled]="busy() === t.id"
+                          (input)="
+                            renameDraft.set($any($event.target).value); renameError.set(undefined)
+                          "
+                          (keydown)="onRenameKey($event, t)"
+                        />
+                        <button
+                          type="button"
+                          class="link-button action-btn"
+                          [disabled]="busy() === t.id"
+                          (click)="saveRename(t)"
+                        >
+                          Guardar
+                        </button>
+                        <button
+                          type="button"
+                          class="link-button action-btn"
+                          [disabled]="busy() === t.id"
+                          (click)="cancelRename()"
+                        >
+                          Cancelar
+                        </button>
+                      </div>
+                      @if (renameError(); as msg) {
+                        <p class="field__error" role="alert">{{ msg }}</p>
+                      }
+                    } @else {
+                      <span class="name">{{ t.nombre }}</span>
                     }
-                  } @else {
-                    <span class="name">{{ t.nombre }}</span>
-                  }
-                </td>
-                <td>
-                  @if (t.ocupada) {
-                    <span class="badge badge--busy">Ocupada</span>
-                    <span class="meta">
-                      {{ t.pedidos_abiertos ?? 0 }}
-                      {{ t.pedidos_abiertos === 1 ? 'pedido' : 'pedidos' }} ·
-                      {{ formatMoney(t.total_pendiente ?? 0) }}
+                  </td>
+                  <td>
+                    @if (t.ocupada) {
+                      <span class="badge badge--busy">Ocupada</span>
+                      <span class="meta">
+                        {{ t.pedidos_abiertos ?? 0 }}
+                        {{ t.pedidos_abiertos === 1 ? 'pedido' : 'pedidos' }} ·
+                        {{ formatMoney(t.total_pendiente ?? 0) }}
+                      </span>
+                    } @else {
+                      <span class="meta">Libre</span>
+                    }
+                  </td>
+                  <td>
+                    <span [class]="t.activa ? 'badge badge--on' : 'badge badge--off'">
+                      {{ t.activa ? 'Activa' : 'Inactiva' }}
                     </span>
-                  } @else {
-                    <span class="meta">Libre</span>
-                  }
-                </td>
-                <td>
-                  <span [class]="t.activa ? 'badge badge--on' : 'badge badge--off'">
-                    {{ t.activa ? 'Activa' : 'Inactiva' }}
-                  </span>
-                </td>
-                <td class="actions">
-                  @if (confirmingId() === t.id) {
-                    <span class="confirm" role="alert">¿Eliminar "{{ t.nombre }}"?</span>
-                    <button
-                      type="button"
-                      class="link-button link-button--danger action-btn"
-                      (click)="deleteTable(t)"
-                    >
-                      Sí
-                    </button>
-                    <button
-                      type="button"
-                      class="link-button action-btn"
-                      (click)="confirmingId.set(undefined)"
-                    >
-                      No
-                    </button>
-                  } @else {
-                    <button
-                      type="button"
-                      class="link-button action-btn"
-                      [attr.aria-label]="'Renombrar ' + t.nombre"
-                      [disabled]="busy() === t.id"
-                      (click)="startRename(t)"
-                    >
-                      Renombrar
-                    </button>
-                    <button
-                      type="button"
-                      class="link-button action-btn"
-                      [attr.aria-label]="(t.activa ? 'Desactivar ' : 'Activar ') + t.nombre"
-                      [disabled]="busy() === t.id"
-                      (click)="toggleActive(t)"
-                    >
-                      {{ t.activa ? 'Desactivar' : 'Activar' }}
-                    </button>
-                    @if (canDelete()) {
+                  </td>
+                  <td class="actions">
+                    @if (confirmingId() === t.id) {
+                      <span class="confirm" role="alert">¿Eliminar "{{ t.nombre }}"?</span>
                       <button
                         type="button"
                         class="link-button link-button--danger action-btn"
-                        [attr.aria-label]="'Eliminar ' + t.nombre"
-                        [disabled]="busy() === t.id"
-                        (click)="confirmingId.set(t.id)"
+                        (click)="deleteTable(t)"
                       >
-                        Eliminar
+                        Sí
                       </button>
+                      <button
+                        type="button"
+                        class="link-button action-btn"
+                        (click)="confirmingId.set(undefined)"
+                      >
+                        No
+                      </button>
+                    } @else {
+                      <button
+                        type="button"
+                        class="link-button action-btn"
+                        [attr.aria-label]="'Renombrar ' + t.nombre"
+                        [disabled]="busy() === t.id"
+                        (click)="startRename(t)"
+                      >
+                        Renombrar
+                      </button>
+                      <button
+                        type="button"
+                        class="link-button action-btn"
+                        [attr.aria-label]="(t.activa ? 'Desactivar ' : 'Activar ') + t.nombre"
+                        [disabled]="busy() === t.id"
+                        (click)="toggleActive(t)"
+                      >
+                        {{ t.activa ? 'Desactivar' : 'Activar' }}
+                      </button>
+                      @if (canDelete()) {
+                        <button
+                          type="button"
+                          class="link-button link-button--danger action-btn"
+                          [attr.aria-label]="'Eliminar ' + t.nombre"
+                          [disabled]="busy() === t.id"
+                          (click)="confirmingId.set(t.id)"
+                        >
+                          Eliminar
+                        </button>
+                      }
                     }
-                  }
-                </td>
-              </tr>
-            }
-          </tbody>
-        </table>
-      </div>
-    } @else if (tables().length) {
-      <p class="empty">No hay mesas con esos filtros.</p>
-    } @else {
-      <p class="empty">Aún no hay mesas en esta sucursal.</p>
-    }
-  </section>
+                  </td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      } @else if (tables().length) {
+        <p class="empty">No hay mesas con esos filtros.</p>
+      } @else {
+        <p class="empty">Aún no hay mesas en esta sucursal.</p>
+      }
+    </section>
+  }
 }
