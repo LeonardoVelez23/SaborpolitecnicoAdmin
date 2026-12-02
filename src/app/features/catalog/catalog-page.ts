@@ -155,10 +155,28 @@ export class CatalogPage {
   }
 
   protected onSaved(product: CatalogProduct): void {
-    const exists = this.products().some((p) => p.id === product.id);
-    if (exists) this.replaceProduct(product);
-    else this.products.update((list) => sortByName([...list, product]));
-    this.toast.success(exists ? 'Producto actualizado.' : `Producto "${product.nombre}" creado.`);
+    const existing = this.products().find((p) => p.id === product.id);
+    if (existing) {
+      this.replaceProduct({
+        ...existing,
+        ...product,
+        categoria: product.categoria ?? existing.categoria,
+      });
+    } else {
+      this.products.update((list) => sortByName([...list, product]));
+    }
+    this.toast.success(existing ? 'Producto actualizado.' : `Producto "${product.nombre}" creado.`);
+  }
+
+  protected onImageChanged(product: CatalogProduct): void {
+    const existing = this.products().find((p) => p.id === product.id);
+    const merged = existing
+      ? { ...existing, ...product, categoria: product.categoria ?? existing.categoria }
+      : product;
+    this.replaceProduct(merged);
+    if (this.editing()?.id === merged.id) {
+      this.editing.set(merged);
+    }
   }
 
   private replaceProduct(product: CatalogProduct): void {

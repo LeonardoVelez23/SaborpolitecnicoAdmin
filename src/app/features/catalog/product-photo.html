@@ -1,0 +1,92 @@
+<section class="photo" aria-labelledby="producto-foto-titulo">
+  <h3 id="producto-foto-titulo" class="photo__title">Foto del producto</h3>
+
+  <div class="photo__body">
+    @if (imageUrl(); as url) {
+      <img
+        class="photo__thumb"
+        [src]="url"
+        [alt]="'Foto de ' + productName()"
+        width="72"
+        height="72"
+      />
+    } @else {
+      <span class="photo__thumb photo__thumb--empty" aria-label="Sin foto">Sin foto</span>
+    }
+
+    <div class="photo__content">
+      @if (canManage()) {
+        <input
+          #fileInput
+          type="file"
+          class="sr-only"
+          [accept]="imageAccept"
+          tabindex="-1"
+          aria-hidden="true"
+          [disabled]="busy() !== undefined"
+          (change)="onFileSelected($event)"
+        />
+
+        <div class="photo__actions">
+          @if (confirmingRemove()) {
+            <span class="photo__confirm" role="alert">¿Quitar la foto?</span>
+            <button
+              type="button"
+              class="link-button link-button--danger"
+              [disabled]="busy() !== undefined"
+              (click)="removeImage()"
+            >
+              Sí, quitar
+            </button>
+            <button
+              type="button"
+              class="link-button"
+              [disabled]="busy() !== undefined"
+              (click)="confirmingRemove.set(false)"
+            >
+              Cancelar
+            </button>
+          } @else {
+            <button
+              type="button"
+              class="btn btn--ghost"
+              [disabled]="busy() !== undefined"
+              [attr.aria-busy]="busy() === 'upload'"
+              (click)="fileInput.click()"
+            >
+              {{ imageUrl() ? 'Cambiar foto' : 'Subir foto' }}
+            </button>
+            @if (imageUrl()) {
+              <button
+                type="button"
+                class="link-button link-button--danger"
+                [disabled]="busy() !== undefined"
+                [attr.aria-busy]="busy() === 'remove'"
+                (click)="startRemove()"
+              >
+                Quitar foto
+              </button>
+            }
+          }
+        </div>
+        <p class="photo__hint">JPEG, PNG o WebP. Máximo 1 MB.</p>
+      } @else {
+        <p class="photo__hint">
+          {{
+            imageUrl() ? 'Foto configurada para este producto.' : 'Este producto aún no tiene foto.'
+          }}
+        </p>
+      }
+
+      @if (busy(); as action) {
+        <p class="photo__status" role="status">
+          {{ action === 'upload' ? 'Subiendo foto…' : 'Quitando foto…' }}
+        </p>
+      }
+    </div>
+  </div>
+
+  @if (error(); as message) {
+    <p class="banner banner--error photo__error" role="alert">{{ message }}</p>
+  }
+</section>

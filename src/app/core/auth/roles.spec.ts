@@ -203,6 +203,7 @@ describe('can (tabla declarativa de permisos)', () => {
       'orders.prepare': ['cocinero'],
       'orders.delete': ['admin'],
       'catalog.manage': ['admin', 'empleado', 'cajero'],
+      'catalog.image': ['admin', 'empleado', 'cajero'],
       'catalog.delete': ['admin'],
       'tables.manage': ['admin', 'empleado', 'cajero'],
       'tables.delete': ['admin'],

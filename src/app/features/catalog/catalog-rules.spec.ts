@@ -3,9 +3,13 @@ import {
   countByCategory,
   filterProducts,
   IMAGE_CODE_PATTERN,
+  IMAGE_STORAGE_UNCONFIGURED_MESSAGE,
   imageCodeFrom,
+  PRODUCT_IMAGE_MAX_BYTES,
+  productImageErrorMessage,
   roundPrice,
   stockLevel,
+  validateProductImage,
 } from './catalog-rules';
 
 function product(overrides: Partial<CatalogProduct> = {}): CatalogProduct {
@@ -68,5 +72,37 @@ describe('reglas del catálogo', () => {
     expect(counts.get(4)).toBe(1);
     expect(roundPrice(3.456)).toBe(3.46);
     expect(roundPrice(7.5)).toBe(7.5);
+  });
+
+  it('valida tipo y tamaño de las imágenes de producto', () => {
+    for (const type of ['image/jpeg', 'image/png', 'image/webp']) {
+      expect(validateProductImage({ type, size: 1024 })).toBeUndefined();
+      expect(validateProductImage({ type, size: PRODUCT_IMAGE_MAX_BYTES })).toBeUndefined();
+    }
+
+    expect(validateProductImage({ type: 'image/gif', size: 1024 })).toBe(
+      'Formato no admitido. Usa una imagen JPEG, PNG o WebP.',
+    );
+    expect(validateProductImage({ type: 'application/pdf', size: 1024 })).toBe(
+      'Formato no admitido. Usa una imagen JPEG, PNG o WebP.',
+    );
+    expect(validateProductImage({ type: '', size: 1024 })).toBe(
+      'Formato no admitido. Usa una imagen JPEG, PNG o WebP.',
+    );
+    expect(validateProductImage({ type: 'image/png', size: 0 })).toBe(
+      'El archivo seleccionado está vacío.',
+    );
+    expect(validateProductImage({ type: 'image/jpeg', size: PRODUCT_IMAGE_MAX_BYTES + 1 })).toBe(
+      'La imagen supera el tamaño máximo de 1 MB.',
+    );
+  });
+
+  it('traduce el error 503 al mensaje amigable de almacenamiento sin configurar', () => {
+    expect(productImageErrorMessage({ status: 503 }, () => 'fallback')).toBe(
+      IMAGE_STORAGE_UNCONFIGURED_MESSAGE,
+    );
+    expect(productImageErrorMessage({ status: 413 }, () => 'Imagen muy grande')).toBe(
+      'Imagen muy grande',
+    );
   });
 });

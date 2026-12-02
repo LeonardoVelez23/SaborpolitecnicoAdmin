@@ -2,6 +2,7 @@ import {
   afterNextRender,
   ChangeDetectionStrategy,
   Component,
+  computed,
   ElementRef,
   inject,
   input,
@@ -19,8 +20,11 @@ import {
   validate,
 } from '@angular/forms/signals';
 import { errorMessage } from '../../core/api/api';
+import { can } from '../../core/auth/roles';
+import { SessionStore } from '../../core/auth/session-store';
 import { CatalogApi, CatalogProduct, Category, ProductInput, ProductStatus } from './catalog-api';
 import { IMAGE_CODE_PATTERN, imageCodeFrom, roundPrice } from './catalog-rules';
+import { ProductPhoto } from './product-photo';
 
 interface ProductModel {
   codigo: string;
@@ -36,13 +40,14 @@ interface ProductModel {
 /** Crear o editar un producto (RF-10, RF-11). */
 @Component({
   selector: 'sh-product-dialog',
-  imports: [FormField],
+  imports: [FormField, ProductPhoto],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './product-dialog.html',
   styleUrl: '../../core/ui/dialog.css',
 })
 export class ProductDialog {
   private readonly api = inject(CatalogApi);
+  private readonly session = inject(SessionStore);
   private readonly dialog = viewChild.required<ElementRef<HTMLDialogElement>>('dialog');
 
   /** Producto a editar; sin él se crea uno nuevo. */
@@ -52,9 +57,17 @@ export class ProductDialog {
   readonly sucursalId = input<number | undefined>(undefined);
   readonly closed = output<void>();
   readonly saved = output<CatalogProduct>();
+  readonly imageChanged = output<CatalogProduct>();
 
   protected readonly busy = signal(false);
   protected readonly error = signal<string | undefined>(undefined);
+  private readonly updatedImageUrl = signal<string | null | undefined>(undefined);
+
+  protected readonly canManageImage = computed(() => can(this.session.user(), 'catalog.image'));
+  protected readonly currentImageUrl = computed(() => {
+    const updated = this.updatedImageUrl();
+    return updated !== undefined ? updated : (this.product()?.imagen_url ?? null);
+  });
 
   protected readonly model = signal<ProductModel>({
     codigo: '',
@@ -101,8 +114,13 @@ export class ProductDialog {
           imagen: p.imagen_codigo ?? '',
         });
       }
-      this.dialog().nativeElement.showModal();
+      this.dialog().nativeElement.showModal?.();
     });
+  }
+
+  protected onImageChanged(product: CatalogProduct): void {
+    this.updatedImageUrl.set(product.imagen_url ?? null);
+    this.imageChanged.emit(product);
   }
 
   protected generateImageCode(): void {

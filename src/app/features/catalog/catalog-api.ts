@@ -22,6 +22,7 @@ export interface CatalogProduct {
   categoria_id: number;
   sucursal_id: number;
   imagen_codigo: string | null;
+  imagen_url?: string | null;
   categoria?: { id: number; nombre: string } | null;
 }
 
@@ -96,6 +97,51 @@ export class CatalogApi {
   deleteProduct(id: number): Promise<void> {
     return data(this.http.delete<ApiResponse<void>>(`${this.baseUrl}/productos/${id}`));
   }
+
+  async uploadImage(id: number, file: File): Promise<CatalogProduct> {
+    const imagen = await fileToBase64(file);
+    const tipo = file.type.trim().toLowerCase();
+    return data(
+      this.http.put<ApiResponse<CatalogProduct>>(`${this.baseUrl}/productos/${id}/imagen`, {
+        imagen,
+        ...(tipo ? { tipo } : {}),
+      }),
+    );
+  }
+
+  removeImage(id: number): Promise<CatalogProduct> {
+    return data(
+      this.http.delete<ApiResponse<CatalogProduct>>(`${this.baseUrl}/productos/${id}/imagen`),
+    );
+  }
+}
+
+/** Codifica bytes en base64 sin prefijo `data:`. */
+export function bytesToBase64(bytes: Uint8Array): string {
+  const chunkSize = 0x8000;
+  let binary = '';
+  for (let i = 0; i < bytes.length; i += chunkSize) {
+    binary += String.fromCharCode(...bytes.subarray(i, i + chunkSize));
+  }
+  return btoa(binary);
+}
+
+/** Convierte un archivo (`File`/`Blob`) en base64 sin el prefijo `data:`. */
+export async function fileToBase64(file: Blob): Promise<string> {
+  if (typeof file.arrayBuffer === 'function') {
+    const buffer = await file.arrayBuffer();
+    return bytesToBase64(new Uint8Array(buffer));
+  }
+  return new Promise<string>((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => {
+      const result = typeof reader.result === 'string' ? reader.result : '';
+      const comma = result.indexOf(',');
+      resolve(comma === -1 ? result : result.slice(comma + 1));
+    };
+    reader.onerror = () => reject(reader.error ?? new Error('No se pudo leer el archivo.'));
+    reader.readAsDataURL(file);
+  });
 }
 
 function bySucursal(sucursalId: number): HttpParams {

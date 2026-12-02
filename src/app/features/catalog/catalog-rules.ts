@@ -5,6 +5,18 @@ import { CatalogProduct } from './catalog-api';
 export const IMAGE_CODE_PATTERN = /^[a-z0-9_]{1,60}$/;
 export const LOW_STOCK = 5;
 
+export const PRODUCT_IMAGE_TYPES = ['image/jpeg', 'image/png', 'image/webp'] as const;
+export type ProductImageType = (typeof PRODUCT_IMAGE_TYPES)[number];
+export const PRODUCT_IMAGE_ACCEPT = PRODUCT_IMAGE_TYPES.join(',');
+export const PRODUCT_IMAGE_MAX_BYTES = 1024 * 1024;
+export const IMAGE_STORAGE_UNCONFIGURED_MESSAGE =
+  'Las fotos aún no están configuradas en el servidor.';
+
+export interface ProductImageFile {
+  readonly type: string;
+  readonly size: number;
+}
+
 export type StatusFilter = 'todos' | 'disponible' | 'no disponible' | 'sin stock';
 
 export const STATUS_FILTERS: readonly { value: StatusFilter; label: string }[] = [
@@ -63,6 +75,35 @@ export function countByCategory(products: readonly CatalogProduct[]): Map<number
 /** Precio redondeado a centavos. */
 export function roundPrice(value: number): number {
   return Math.round(value * 100) / 100;
+}
+
+export function isAllowedProductImageType(type: string): type is ProductImageType {
+  return (PRODUCT_IMAGE_TYPES as readonly string[]).includes(type.trim().toLowerCase());
+}
+
+/** Valida tipo (JPEG, PNG o WebP) y tamaño (máx. 1 MB) antes de subir la foto. */
+export function validateProductImage(file: ProductImageFile): string | undefined {
+  if (!isAllowedProductImageType(file.type)) {
+    return 'Formato no admitido. Usa una imagen JPEG, PNG o WebP.';
+  }
+  if (file.size <= 0) {
+    return 'El archivo seleccionado está vacío.';
+  }
+  if (file.size > PRODUCT_IMAGE_MAX_BYTES) {
+    return 'La imagen supera el tamaño máximo de 1 MB.';
+  }
+  return undefined;
+}
+
+/** Mensaje legible para errores al gestionar fotos (503 indica almacén sin configurar). */
+export function productImageErrorMessage(
+  error: unknown,
+  fallback: (err: unknown) => string,
+): string {
+  if (error && typeof error === 'object' && 'status' in error && error.status === 503) {
+    return IMAGE_STORAGE_UNCONFIGURED_MESSAGE;
+  }
+  return fallback(error);
 }
 
 /** Minúsculas sin tildes (la ñ queda como n). */

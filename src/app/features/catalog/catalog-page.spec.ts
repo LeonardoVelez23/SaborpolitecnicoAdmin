@@ -6,6 +6,11 @@ import { StaffRole } from '../../core/auth/roles';
 import { SessionStore } from '../../core/auth/session-store';
 import { fakeJwt, staffUser } from '../../core/auth/testing';
 import { CatalogPage } from './catalog-page';
+import {
+  IMAGE_STORAGE_UNCONFIGURED_MESSAGE,
+  PRODUCT_IMAGE_ACCEPT,
+  PRODUCT_IMAGE_MAX_BYTES,
+} from './catalog-rules';
 
 const API = 'https://api.test/api/v1';
 
@@ -25,6 +30,7 @@ const PRODUCTS = [
     categoria_id: 1,
     sucursal_id: 1,
     imagen_codigo: 'cafe_espresso',
+    imagen_url: 'https://cdn.test/productos/cafe.webp',
   },
   {
     id: 11,
@@ -45,6 +51,17 @@ describe('CatalogPage', () => {
 
   function setup() {
     sessionStorage.clear();
+    if (!HTMLDialogElement.prototype.showModal) {
+      HTMLDialogElement.prototype.showModal = function () {
+        this.setAttribute('open', '');
+      };
+    }
+    if (!HTMLDialogElement.prototype.close) {
+      HTMLDialogElement.prototype.close = function () {
+        this.removeAttribute('open');
+        this.dispatchEvent(new Event('close'));
+      };
+    }
     TestBed.configureTestingModule({
       imports: [CatalogPage],
       providers: [
@@ -182,5 +199,154 @@ describe('CatalogPage', () => {
     );
     expect(el.querySelector('#sucursal')).toBeNull();
     backend.verify();
+  });
+
+  function pickFile(input: HTMLInputElement, file: File) {
+    Object.defineProperty(input, 'files', { value: [file], configurable: true });
+    input.dispatchEvent(new Event('change'));
+  }
+
+  async function settle(fixture: { whenStable(): Promise<void> }) {
+    await new Promise((resolve) => setTimeout(resolve));
+    await fixture.whenStable();
+  }
+
+  it('muestra miniatura para productos con foto y marcador sin foto cuando falta imagen_url', async () => {
+    const { el } = await render('cajero');
+    const rows = el.querySelectorAll('tbody tr');
+    const img = rows[0].querySelector<HTMLImageElement>('img.thumb');
+    expect(img?.src).toBe('https://cdn.test/productos/cafe.webp');
+    expect(img?.alt).toBe('Foto de Café Espresso');
+    expect(rows[1].querySelector('img.thumb')).toBeNull();
+    expect(rows[1].querySelector('.thumb--empty')?.textContent?.trim()).toBe('Sin foto');
+  });
+
+  it('sube una foto desde el diálogo, muestra estado cargando y actualiza miniatura', async () => {
+    const { fixture, el } = await render('cajero');
+    (el.querySelector('[aria-label="Editar Flan"]') as HTMLButtonElement).click();
+    await fixture.whenStable();
+
+    const fileInput = el.querySelector<HTMLInputElement>('sh-product-photo input[type="file"]')!;
+    expect(fileInput.accept).toBe(PRODUCT_IMAGE_ACCEPT);
+    expect(button(el, 'Subir foto')).not.toBeUndefined();
+    expect(button(el, 'Quitar foto')).toBeUndefined();
+
+    const file = new File([new Uint8Array([0x89, 0x50, 0x4e, 0x47])], 'flan.png', {
+      type: 'image/png',
+    });
+    pickFile(fileInput, file);
+
+    let req!: ReturnType<HttpTestingController['expectOne']>;
+    await vi.waitFor(() => {
+      req = backend.expectOne(`${API}/productos/11/imagen`);
+    });
+    await settle(fixture);
+    expect(el.querySelector('sh-product-photo [role="status"]')?.textContent?.trim()).toBe(
+      'Subiendo foto…',
+    );
+    expect(req.request.method).toBe('PUT');
+    expect(req.request.body).toEqual({ imagen: 'iVBORw==', tipo: 'image/png' });
+
+    const newUrl = 'https://cdn.test/productos/flan.png';
+    req.flush({ success: true, data: { ...PRODUCTS[1], imagen_url: newUrl } });
+    await settle(fixture);
+
+    expect(el.querySelector('sh-product-photo [role="status"]')).toBeNull();
+    expect(el.querySelector<HTMLImageElement>('sh-product-photo img.photo__thumb')?.src).toBe(
+      newUrl,
+    );
+    expect(button(el, 'Cambiar foto')).not.toBeUndefined();
+    expect(button(el, 'Quitar foto')).not.toBeUndefined();
+    const flanRow = el.querySelectorAll('tbody tr')[1];
+    expect(flanRow.querySelector<HTMLImageElement>('img.thumb')?.src).toBe(newUrl);
+  });
+
+  it('quita la foto de un producto solo tras confirmar', async () => {
+    const { fixture, el } = await render('empleado');
+    (el.querySelector('[aria-label="Editar Café Espresso"]') as HTMLButtonElement).click();
+    await fixture.whenStable();
+
+    expect(button(el, 'Cambiar foto')).not.toBeUndefined();
+    button(el, 'Quitar foto')!.click();
+    await fixture.whenStable();
+
+    expect(el.querySelector('sh-product-photo .photo__confirm')?.textContent?.trim()).toBe(
+      '¿Quitar la foto?',
+    );
+    backend.expectNone(`${API}/productos/10/imagen`);
+
+    button(el, 'Sí, quitar')!.click();
+    await fixture.whenStable();
+
+    const req = backend.expectOne(`${API}/productos/10/imagen`);
+    expect(req.request.method).toBe('DELETE');
+    req.flush({ success: true, data: { ...PRODUCTS[0], imagen_url: null } });
+    await settle(fixture);
+
+    expect(el.querySelector('sh-product-photo img.photo__thumb')).toBeNull();
+    expect(button(el, 'Subir foto')).not.toBeUndefined();
+    expect(button(el, 'Quitar foto')).toBeUndefined();
+    const cafeRow = el.querySelectorAll('tbody tr')[0];
+    expect(cafeRow.querySelector('.thumb--empty')?.textContent?.trim()).toBe('Sin foto');
+  });
+
+  it('muestra aviso claro en role=alert cuando el servidor responde 503', async () => {
+    const { fixture, el } = await render('admin');
+    (el.querySelector('[aria-label="Editar Flan"]') as HTMLButtonElement).click();
+    await fixture.whenStable();
+
+    const fileInput = el.querySelector<HTMLInputElement>('sh-product-photo input[type="file"]')!;
+    const file = new File([new Uint8Array([0xff, 0xd8, 0xff])], 'flan.jpg', {
+      type: 'image/jpeg',
+    });
+    pickFile(fileInput, file);
+
+    await vi.waitFor(() => {
+      const req = backend.expectOne(`${API}/productos/11/imagen`);
+      req.flush(
+        { success: false, message: 'El almacenamiento de imágenes no está configurado' },
+        { status: 503, statusText: 'Service Unavailable' },
+      );
+    });
+    await settle(fixture);
+
+    expect(el.querySelector('sh-product-photo [role="alert"]')?.textContent?.trim()).toBe(
+      IMAGE_STORAGE_UNCONFIGURED_MESSAGE,
+    );
+  });
+
+  it('valida tipo y tamaño antes de enviar y muestra error accesible sin llamar a la API', async () => {
+    const { fixture, el } = await render('cajero');
+    (el.querySelector('[aria-label="Editar Flan"]') as HTMLButtonElement).click();
+    await fixture.whenStable();
+
+    const fileInput = el.querySelector<HTMLInputElement>('sh-product-photo input[type="file"]')!;
+    pickFile(fileInput, new File(['gif'], 'anim.gif', { type: 'image/gif' }));
+    await fixture.whenStable();
+    expect(el.querySelector('sh-product-photo [role="alert"]')?.textContent?.trim()).toBe(
+      'Formato no admitido. Usa una imagen JPEG, PNG o WebP.',
+    );
+
+    const tooBig = new File([new Uint8Array(PRODUCT_IMAGE_MAX_BYTES + 1)], 'grande.png', {
+      type: 'image/png',
+    });
+    pickFile(fileInput, tooBig);
+    await fixture.whenStable();
+    expect(el.querySelector('sh-product-photo [role="alert"]')?.textContent?.trim()).toBe(
+      'La imagen supera el tamaño máximo de 1 MB.',
+    );
+    backend.verify();
+  });
+
+  it('quien no tiene permiso catalog.image no ve botones de subir ni quitar foto', async () => {
+    const { fixture, el } = await render('mesero');
+    (el.querySelector('[aria-label="Editar Café Espresso"]') as HTMLButtonElement).click();
+    await fixture.whenStable();
+
+    expect(el.querySelector('sh-product-photo img.photo__thumb')).not.toBeNull();
+    expect(el.querySelector('sh-product-photo input[type="file"]')).toBeNull();
+    expect(button(el, 'Subir foto')).toBeUndefined();
+    expect(button(el, 'Cambiar foto')).toBeUndefined();
+    expect(button(el, 'Quitar foto')).toBeUndefined();
   });
 });

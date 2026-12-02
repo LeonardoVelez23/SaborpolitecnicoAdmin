@@ -86,6 +86,18 @@
       </div>
     </fieldset>
 
+    @if (product(); as existing) {
+      <sh-product-photo
+        [productId]="existing.id"
+        [productName]="existing.nombre"
+        [imageUrl]="currentImageUrl()"
+        [canManage]="canManageImage()"
+        (changed)="onImageChanged($event)"
+      />
+    } @else if (canManageImage()) {
+      <p class="optional hint">Guarda el producto primero para subir una foto.</p>
+    }
+
     <div class="field">
       <label for="p-imagen">Código de imagen <span class="optional">(opcional)</span></label>
       <div class="row">

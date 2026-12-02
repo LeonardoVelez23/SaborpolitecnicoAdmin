@@ -109,6 +109,7 @@ export const PERMISSIONS = {
 
   // Catálogo: categorías y productos (RF-09 a RF-12)
   'catalog.manage': { roles: GESTION },
+  'catalog.image': { roles: GESTION },
   'catalog.delete': { roles: ADMIN_ROLES },
 
   // Mesas (RF-55, RF-56)

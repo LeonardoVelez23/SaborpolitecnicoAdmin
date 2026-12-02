@@ -90,6 +90,7 @@
               </caption>
               <thead>
                 <tr>
+                  <th scope="col">Foto</th>
                   <th scope="col">Código</th>
                   <th scope="col">Nombre</th>
                   <th scope="col">Categoría</th>
@@ -102,6 +103,20 @@
               <tbody>
                 @for (p of filtered(); track p.id) {
                   <tr [attr.aria-busy]="busyProduct() === p.id">
+                    <td class="photo-cell">
+                      @if (p.imagen_url) {
+                        <img
+                          class="thumb"
+                          [src]="p.imagen_url"
+                          [alt]="'Foto de ' + p.nombre"
+                          width="40"
+                          height="40"
+                          loading="lazy"
+                        />
+                      } @else {
+                        <span class="thumb thumb--empty" aria-label="Sin foto">Sin foto</span>
+                      }
+                    </td>
                     <td class="code">{{ p.codigo }}</td>
                     <td>
                       <span class="name">{{ p.nombre }}</span>
@@ -201,6 +216,7 @@
     [product]="product"
     [categories]="categories()"
     (saved)="onSaved($event)"
+    (imageChanged)="onImageChanged($event)"
     (closed)="editing.set(undefined)"
   />
 }

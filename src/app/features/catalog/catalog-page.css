@@ -96,6 +96,32 @@ th {
   color: var(--sh-text-secondary);
 }
 
+.photo-cell {
+  width: 56px;
+}
+
+.thumb {
+  display: block;
+  width: 40px;
+  height: 40px;
+  border-radius: var(--sh-radius-sm);
+  border: 1px solid var(--sh-border);
+  object-fit: cover;
+  background: var(--sh-bg-tertiary);
+}
+
+.thumb--empty {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0.125rem;
+  color: var(--sh-text-muted);
+  font-size: 0.625rem;
+  font-weight: 500;
+  line-height: 1.1;
+  text-align: center;
+}
+
 .name {
   display: block;
   font-weight: 500;
