@@ -1,5 +1,9 @@
 # SaborHub · Módulo de administración (panel del personal)
 
+**Una plataforma de pedidos anticipados multi-restaurante para retiro y consumo en el local, que integra la operación del restaurante (mesas, cocina y caja).**
+
+Este repo es el **panel web del personal** de los restaurantes.
+
 Panel web del personal de los restaurantes de SaborHub: pedidos, cocina y caja, catálogo, usuarios y reportes (DERCAS 8.1). Los clientes usan solo la app móvil; un cliente que inicia sesión aquí recibe un aviso y no entra.
 
 - **Angular 22** (componentes standalone, signals, Signal Forms, sin zone.js), SPA estática.

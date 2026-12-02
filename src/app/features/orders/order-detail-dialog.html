@@ -1,0 +1,125 @@
+<dialog
+  #dialog
+  class="dialog detail-dialog"
+  aria-labelledby="detalle-pedido-titulo"
+  (close)="closed.emit()"
+>
+  <header class="detail-head">
+    <div>
+      <h2 id="detalle-pedido-titulo">Pedido #{{ order().id }}</h2>
+      <p class="detail-subtitle">
+        {{ order().fecha }} · {{ order().hora.slice(0, 5) }} · {{ modalityLabel() }}
+        @if (order().mesa; as mesa) {
+          · {{ mesa.nombre }}
+        }
+      </p>
+    </div>
+    <span [class]="'status-pill status-pill--' + (order().estado === 'cancelado' ? 'cancelado' : order().estado === 'entregado' ? 'entregado' : 'activo')">
+      @if (order().estado === 'cancelado') {
+        <span aria-hidden="true">✕</span>
+      }
+      {{ statusLabel() }}
+    </span>
+  </header>
+
+  @if (order().estado === 'cancelado') {
+    <p class="banner banner--error detail-notice" role="note">
+      Pedido cancelado: el stock fue devuelto
+      @if (canViewPayments() && payment()?.estado === 'reembolsado') {
+        y el pago quedó marcado como reembolsado.
+      } @else {
+        y no suma en los ingresos aprobados.
+      }
+    </p>
+  }
+
+  <dl class="detail-meta">
+    <div>
+      <dt>Cliente</dt>
+      <dd>
+        {{ clientName() }}
+        @if (order().cliente?.identificacion && !order().cliente?.es_consumidor_final) {
+          <span class="meta-muted">({{ order().cliente?.identificacion }})</span>
+        }
+      </dd>
+    </div>
+    <div>
+      <dt>Responsable</dt>
+      <dd>{{ responsibleName() }}</dd>
+    </div>
+    <div>
+      <dt>Preparación</dt>
+      <dd>{{ preparerName() }}</dd>
+    </div>
+  </dl>
+
+  <h3>Productos</h3>
+  @if (order().detalles.length) {
+    <div class="detail-table-wrap">
+      <table class="detail-table">
+        <caption class="sr-only">
+          Productos del pedido #{{ order().id }}
+        </caption>
+        <thead>
+          <tr>
+            <th scope="col">Producto</th>
+            <th scope="col" class="num">Cant.</th>
+            <th scope="col" class="num">P. unit.</th>
+            <th scope="col" class="num">Subtotal</th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (line of order().detalles; track line.id) {
+            <tr>
+              <td>{{ line.producto?.nombre ?? 'Producto #' + line.producto_id }}</td>
+              <td class="num">{{ line.cantidad }}</td>
+              <td class="num">{{ formatMoney(line.precio_unitario) }}</td>
+              <td class="num">{{ formatMoney(line.subtotal) }}</td>
+            </tr>
+          }
+        </tbody>
+        <tfoot>
+          <tr>
+            <th scope="row" colspan="3">Total del pedido</th>
+            <td class="num total-cell">{{ formatMoney(order().valor_total) }}</td>
+          </tr>
+        </tfoot>
+      </table>
+    </div>
+  } @else {
+    <p class="meta-muted">Sin líneas de productos registradas.</p>
+  }
+
+  @if (canViewPayments()) {
+    <h3>Pago</h3>
+    @if (payment(); as pay) {
+      <div class="payment-box" [class.payment-box--refunded]="pay.estado === 'reembolsado'">
+        <div class="payment-box__head">
+          <span [class]="'pay-badge pay-badge--' + pay.estado">
+            @if (pay.estado === 'reembolsado') {
+              <span aria-hidden="true">↩</span>
+            }
+            {{ paymentLabel() }}
+          </span>
+          <strong class="payment-box__amount">{{ formatMoney(pay.valor) }}</strong>
+        </div>
+        <dl class="detail-meta detail-meta--compact">
+          <div>
+            <dt>Método</dt>
+            <dd>{{ paymentMethodLabel() }}</dd>
+          </div>
+          <div>
+            <dt>Referencia</dt>
+            <dd class="mono">{{ pay.numero_referencia || '—' }}</dd>
+          </div>
+        </dl>
+      </div>
+    } @else {
+      <p class="meta-muted">Sin pago registrado para este pedido.</p>
+    }
+  }
+
+  <div class="dialog__actions">
+    <button type="button" class="btn btn--primary detail-close" (click)="close()">Cerrar</button>
+  </div>
+</dialog>

@@ -14,6 +14,39 @@ export interface RoleSubject {
 export const CARGO_SUPERADMIN = 'superadmin';
 export const CARGO_ADMIN_RESTAURANTE = 'admin_restaurante';
 
+/** Jerarquía numérica de alcances (espejo de `ORDEN_NIVEL` en el backend, RN-24). */
+export const SCOPE_RANK: Readonly<Record<AccessScope, number>> = {
+  none: 0,
+  branch: 1,
+  restaurant: 2,
+  platform: 3,
+};
+
+/** Alcance derivado de un cargo (espejo de `nivelDeCargo` en el backend, RN-21). */
+export function scopeOfCargo(cargo: string | null | undefined): Exclude<AccessScope, 'none'> {
+  const normalized = cargo?.trim().toLowerCase() ?? '';
+  if (normalized === CARGO_SUPERADMIN) return 'platform';
+  if (normalized === CARGO_ADMIN_RESTAURANTE) return 'restaurant';
+  return 'branch';
+}
+
+/** Rol derivado de un cargo (espejo de `rolDeCargo` en el backend, RF-03). */
+export function roleOfCargo(cargo: string | null | undefined): StaffRole {
+  const normalized = cargo?.trim().toLowerCase() ?? '';
+  if (
+    normalized === 'admin' ||
+    normalized === 'administrador' ||
+    normalized === CARGO_SUPERADMIN ||
+    normalized === CARGO_ADMIN_RESTAURANTE
+  ) {
+    return 'admin';
+  }
+  if (normalized === 'mesero' || normalized === 'cajero' || normalized === 'cocinero') {
+    return normalized;
+  }
+  return 'empleado';
+}
+
 export const STAFF_ROLES: readonly StaffRole[] = [
   'admin',
   'empleado',
@@ -76,10 +109,7 @@ export const MULTI_BRANCH_SCOPES: readonly AccessScope[] = ['platform', 'restaur
  */
 export function scopeOf(user: RoleSubject | null | undefined): AccessScope {
   if (!user || !isStaffRole(user.rol)) return 'none';
-  const cargo = user.cargo?.trim().toLowerCase() ?? '';
-  if (cargo === CARGO_SUPERADMIN) return 'platform';
-  if (cargo === CARGO_ADMIN_RESTAURANTE) return 'restaurant';
-  return 'branch';
+  return scopeOfCargo(user.cargo);
 }
 
 /** Indica si el alcance del usuario abarca varias sucursales (`superadmin` o `admin_restaurante`, RN-21). */
@@ -98,7 +128,7 @@ export interface PermissionRule {
  * Alineada con `x-roles` y las reglas de alcance (RN-21, RN-24, RN-28) en `openapi.js`.
  */
 export const PERMISSIONS = {
-  // Pedidos y pagos (RF-15 a RF-21, RF-23, RN-40)
+  // Pedidos y pagos (RF-15 a RF-21, RF-23, RF-24, RN-40)
   'orders.create': { roles: CLIENTES_ROLES },
   'orders.update': { roles: OPERACION_PEDIDOS_ROLES },
   'orders.deliver': { roles: ENTREGA_PEDIDOS_ROLES },
@@ -106,6 +136,7 @@ export const PERMISSIONS = {
   'orders.charge': { roles: GESTION },
   'orders.prepare': { roles: COCINA_ROLES },
   'orders.delete': { roles: ADMIN_ROLES },
+  'payments.view': { roles: GESTION },
 
   // Catálogo: categorías y productos (RF-09 a RF-12)
   'catalog.manage': { roles: GESTION },
@@ -126,9 +157,17 @@ export const PERMISSIONS = {
   'branches.manage': { roles: ADMIN_ROLES, scopes: MULTI_BRANCH_SCOPES },
   'restaurants.manage': { roles: ADMIN_ROLES, scopes: PLATFORM_SCOPES },
 
-  // Empleados y reportes (RF-07, RF-29 a RF-34)
+  // Empleados y perfil (RF-06, RF-07, RF-40, RN-24)
   'employees.manage': { roles: ADMIN_ROLES },
+  'employees.assignBranch': { roles: ADMIN_ROLES, scopes: MULTI_BRANCH_SCOPES },
+  'employees.assignRestaurant': { roles: ADMIN_ROLES, scopes: PLATFORM_SCOPES },
+  'profile.readRemote': { roles: CLIENTES_ROLES },
+  'profile.edit': { roles: STAFF_ROLES },
+  'profile.editRole': { roles: ADMIN_ROLES },
+
+  // Reportes e historial (RF-29 a RF-34, RF-41)
   'reports.view': { roles: GESTION },
+  'history.view': { roles: GESTION },
 } as const satisfies Record<string, PermissionRule>;
 
 export type Action = keyof typeof PERMISSIONS;

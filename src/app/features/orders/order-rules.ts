@@ -30,6 +30,16 @@ export const STATUS_LABELS: Record<OrderStatus, string> = {
   cancelado: 'Cancelado',
 };
 
+/** Etiquetas en singular de cada estado para filas, filtros y detalle del pedido. */
+export const ORDER_STATUS_LABELS: Record<OrderStatus, string> = {
+  solicitado: 'Solicitado',
+  confirmado: 'Confirmado',
+  'en preparación': 'En preparación',
+  listo: 'Listo',
+  entregado: 'Entregado',
+  cancelado: 'Cancelado',
+};
+
 export const PAYMENT_LABELS: Record<PaymentStatus | 'none', string> = {
   none: 'Sin pago',
   pendiente: 'Pago pendiente',

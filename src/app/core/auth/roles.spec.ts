@@ -6,8 +6,11 @@ import {
   isStaffRole,
   menuFor,
   PERMISSIONS,
+  roleOfCargo,
   RoleSubject,
+  SCOPE_RANK,
   scopeOf,
+  scopeOfCargo,
   STAFF_ROLES,
   StaffRole,
 } from './roles';
@@ -183,14 +186,46 @@ describe('can (tabla declarativa de permisos)', () => {
     expect(can(byRole('cajero'), 'branches.manage')).toBe(false);
   });
 
+  it('scopeOfCargo, roleOfCargo y SCOPE_RANK replican las reglas del backend', () => {
+    expect(scopeOfCargo('superadmin')).toBe('platform');
+    expect(scopeOfCargo('admin_restaurante')).toBe('restaurant');
+    expect(scopeOfCargo('admin')).toBe('branch');
+    expect(scopeOfCargo('cajero')).toBe('branch');
+    expect(scopeOfCargo(null)).toBe('branch');
+
+    expect(roleOfCargo('superadmin')).toBe('admin');
+    expect(roleOfCargo('admin_restaurante')).toBe('admin');
+    expect(roleOfCargo('administrador')).toBe('admin');
+    expect(roleOfCargo('cajero')).toBe('cajero');
+    expect(roleOfCargo('mesero')).toBe('mesero');
+    expect(roleOfCargo('cocinero')).toBe('cocinero');
+    expect(roleOfCargo('chef')).toBe('empleado');
+    expect(roleOfCargo(undefined)).toBe('empleado');
+
+    expect(SCOPE_RANK.none).toBeLessThan(SCOPE_RANK.branch);
+    expect(SCOPE_RANK.branch).toBeLessThan(SCOPE_RANK.restaurant);
+    expect(SCOPE_RANK.restaurant).toBeLessThan(SCOPE_RANK.platform);
+  });
+
   it('restringe acciones de plataforma exclusivamente al superadmin', () => {
-    for (const action of ['restaurants.manage', 'clients.delete'] as const) {
+    for (const action of [
+      'restaurants.manage',
+      'clients.delete',
+      'employees.assignRestaurant',
+    ] as const) {
       expect(can(superadmin, action)).toBe(true);
       expect(can(restaurantAdmin, action)).toBe(false);
       expect(can(branchAdmin, action)).toBe(false);
       expect(can(unassignedAdmin, action)).toBe(false);
       expect(can(byRole('cajero'), action)).toBe(false);
     }
+  });
+
+  it('exige alcance multi-sucursal para asignar sucursal a empleados (RN-24)', () => {
+    expect(can(superadmin, 'employees.assignBranch')).toBe(true);
+    expect(can(restaurantAdmin, 'employees.assignBranch')).toBe(true);
+    expect(can(branchAdmin, 'employees.assignBranch')).toBe(false);
+    expect(can(byRole('cajero'), 'employees.assignBranch')).toBe(false);
   });
 
   it('evalua correctamente la tabla completa de acciones por rol', () => {
@@ -202,6 +237,7 @@ describe('can (tabla declarativa de permisos)', () => {
       'orders.charge': ['admin', 'empleado', 'cajero'],
       'orders.prepare': ['cocinero'],
       'orders.delete': ['admin'],
+      'payments.view': ['admin', 'empleado', 'cajero'],
       'catalog.manage': ['admin', 'empleado', 'cajero'],
       'catalog.image': ['admin', 'empleado', 'cajero'],
       'catalog.delete': ['admin'],
@@ -214,7 +250,13 @@ describe('can (tabla declarativa de permisos)', () => {
       'branches.manage': ['admin'],
       'restaurants.manage': ['admin'],
       'employees.manage': ['admin'],
+      'employees.assignBranch': ['admin'],
+      'employees.assignRestaurant': ['admin'],
+      'profile.readRemote': ['admin', 'empleado', 'cajero', 'mesero'],
+      'profile.edit': ['admin', 'empleado', 'cajero', 'cocinero', 'mesero'],
+      'profile.editRole': ['admin'],
       'reports.view': ['admin', 'empleado', 'cajero'],
+      'history.view': ['admin', 'empleado', 'cajero'],
     };
 
     expect(Object.keys(expectedByAction).sort()).toEqual(Object.keys(PERMISSIONS).sort());

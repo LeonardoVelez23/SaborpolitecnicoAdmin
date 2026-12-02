@@ -1,0 +1,177 @@
+.detail-dialog {
+  width: min(640px, calc(100vw - 2rem));
+  overflow-y: auto;
+}
+
+.detail-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0.75rem;
+  margin-bottom: 1rem;
+}
+
+.detail-head h2 {
+  margin: 0;
+}
+
+.detail-subtitle {
+  margin: 0.25rem 0 0;
+  font-size: 0.875rem;
+  color: var(--sh-text-secondary);
+}
+
+.detail-notice {
+  font-size: 0.875rem;
+}
+
+.status-pill,
+.pay-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  padding: 0.2rem 0.625rem;
+  border-radius: 999px;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.status-pill--activo {
+  background: var(--sh-info-muted);
+  color: var(--sh-info);
+}
+
+.status-pill--entregado {
+  background: var(--sh-success-muted);
+  color: var(--sh-success);
+}
+
+.status-pill--cancelado {
+  background: var(--sh-danger-muted);
+  color: var(--sh-danger);
+  border: 1px solid var(--sh-danger);
+}
+
+.detail-meta {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 0.625rem 1rem;
+  margin: 0 0 1rem;
+  padding: 0.75rem;
+  border: 1px solid var(--sh-border);
+  border-radius: var(--sh-radius-sm);
+  background: var(--sh-bg-primary);
+}
+
+.detail-meta--compact {
+  margin: 0.625rem 0 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+}
+
+.detail-meta dt {
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: var(--sh-text-secondary);
+}
+
+.detail-meta dd {
+  margin: 0.125rem 0 0;
+  font-size: 0.9375rem;
+}
+
+.meta-muted {
+  color: var(--sh-text-secondary);
+  font-size: 0.875rem;
+}
+
+.detail-table-wrap {
+  overflow-x: auto;
+}
+
+.detail-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.9375rem;
+}
+
+.detail-table th,
+.detail-table td {
+  padding: 0.5rem 0.375rem;
+  border-bottom: 1px solid var(--sh-border);
+  text-align: left;
+}
+
+.detail-table thead th {
+  font-size: 0.8125rem;
+  color: var(--sh-text-secondary);
+}
+
+.detail-table tfoot th,
+.detail-table tfoot td {
+  border-bottom: 0;
+  padding-top: 0.75rem;
+  font-weight: 700;
+}
+
+.num,
+.mono {
+  font-variant-numeric: tabular-nums;
+}
+
+.detail-table .num {
+  text-align: right;
+  white-space: nowrap;
+}
+
+.total-cell {
+  color: var(--sh-highlight-text);
+  font-size: 1.0625rem;
+}
+
+.payment-box {
+  padding: 0.75rem;
+  border: 1px solid var(--sh-border);
+  border-radius: var(--sh-radius-sm);
+  background: var(--sh-bg-primary);
+}
+
+.payment-box--refunded {
+  border-color: var(--sh-warning);
+  background: var(--sh-warning-muted);
+}
+
+.payment-box__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+
+.payment-box__amount {
+  font-variant-numeric: tabular-nums;
+}
+
+.pay-badge--aprobado {
+  background: var(--sh-success-muted);
+  color: var(--sh-success);
+}
+
+.pay-badge--pendiente {
+  background: var(--sh-info-muted);
+  color: var(--sh-info);
+}
+
+.pay-badge--rechazado {
+  background: var(--sh-danger-muted);
+  color: var(--sh-danger);
+}
+
+.pay-badge--reembolsado {
+  background: var(--sh-warning-muted);
+  color: var(--sh-warning);
+  border: 1px solid var(--sh-warning);
+}

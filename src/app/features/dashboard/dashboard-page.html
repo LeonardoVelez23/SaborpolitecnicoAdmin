@@ -1,0 +1,362 @@
+@if (branch.unassigned()) {
+  <p class="banner banner--info" role="status">{{ branch.unassignedMessage }}</p>
+} @else {
+  <section class="toolbar" aria-label="Filtros del dashboard">
+    <div class="toolbar__row">
+      <div class="segmented" role="group" aria-label="Periodo rápido">
+        @for (opt of periodOptions; track opt.value) {
+          <button
+            type="button"
+            [attr.aria-pressed]="period() === opt.value"
+            [disabled]="loading()"
+            (click)="selectPeriod(opt.value)"
+          >
+            {{ opt.label }}
+          </button>
+        }
+      </div>
+
+      @if (branch.canSelect()) {
+        <div class="field branch-field">
+          <label for="dashboard-sucursal">Sucursal</label>
+          <select
+            id="dashboard-sucursal"
+            [value]="branch.chosenBranch() ?? ''"
+            (change)="chooseBranch($any($event.target).value)"
+          >
+            <option value="">Todas las sucursales (consolidado)</option>
+            @for (b of branch.branches(); track b.id) {
+              <option [value]="b.id" [selected]="b.id === branch.chosenBranch()">
+                {{ b.restaurante?.nombre ? b.restaurante?.nombre + ' · ' : '' }}{{ b.nombre }}
+              </option>
+            }
+          </select>
+        </div>
+      }
+
+      <button
+        type="button"
+        class="btn btn--ghost toolbar__refresh"
+        [disabled]="loading()"
+        [attr.aria-busy]="loading()"
+        (click)="load()"
+      >
+        {{ loading() ? 'Actualizando…' : 'Actualizar' }}
+      </button>
+    </div>
+
+    <form class="range-form" novalidate (submit)="applyCustomRange($event)">
+      <div class="field">
+        <label for="dashboard-desde">Desde</label>
+        <input
+          id="dashboard-desde"
+          type="date"
+          [value]="customDesde()"
+          [attr.aria-invalid]="!!rangeError()"
+          (input)="customDesde.set($any($event.target).value); rangeError.set(undefined)"
+        />
+      </div>
+      <div class="field">
+        <label for="dashboard-hasta">Hasta</label>
+        <input
+          id="dashboard-hasta"
+          type="date"
+          [value]="customHasta()"
+          [attr.aria-invalid]="!!rangeError()"
+          (input)="customHasta.set($any($event.target).value); rangeError.set(undefined)"
+        />
+      </div>
+      <button type="submit" class="btn btn--ghost" [disabled]="loading()">Aplicar rango</button>
+      @if (rangeError(); as msg) {
+        <p class="field__error range-form__error" role="alert">{{ msg }}</p>
+      }
+    </form>
+  </section>
+
+  @if (selectedBranchName(); as branchName) {
+    <p class="banner banner--info" role="note">
+      Mostrando métricas de <strong>{{ branchName }}</strong> ({{ periodDescription() }}).
+    </p>
+  }
+
+  @if (displayError(); as message) {
+    <div class="banner banner--error" role="alert">
+      {{ message }}
+      <button type="button" class="link-button" (click)="retry()">Reintentar</button>
+    </div>
+  }
+
+  @if (loading() && !loaded()) {
+    <p class="empty" role="status">Cargando estadísticas…</p>
+  } @else if (loaded() && stats(); as data) {
+    <section class="kpi-grid" aria-label="Indicadores clave">
+      <article class="kpi-card">
+        <h2 class="kpi-card__label">Pedidos del periodo</h2>
+        <p class="kpi-card__value">{{ data.totalOrders }}</p>
+        <p class="kpi-card__meta">
+          {{ deliveredCount() }} entregados · {{ cancelledCount() }} cancelados
+        </p>
+      </article>
+
+      <article class="kpi-card kpi-card--highlight">
+        <h2 class="kpi-card__label">Ingresos aprobados</h2>
+        <p class="kpi-card__value kpi-card__value--money">{{ formatMoney(data.totalRevenue) }}</p>
+        <p class="kpi-card__meta">Solo pagos aprobados ({{ periodDescription() }})</p>
+      </article>
+
+      <article class="kpi-card">
+        <h2 class="kpi-card__label">Ticket promedio</h2>
+        <p class="kpi-card__value">
+          {{ avgTicket().value !== null ? formatMoney(avgTicket().value!) : '—' }}
+        </p>
+        <p class="kpi-card__meta">{{ avgTicket().note }}</p>
+      </article>
+
+      <article class="kpi-card">
+        <h2 class="kpi-card__label">Clientes</h2>
+        <p class="kpi-card__value">{{ data.totalClients }}</p>
+        <p class="kpi-card__meta">{{ clientsCaption() }}</p>
+      </article>
+    </section>
+
+    @if (data.totalOrders === 0) {
+      <section class="panel empty-panel" role="status">
+        <h2>Sin pedidos en este periodo</h2>
+        <p>
+          No se registraron pedidos para {{ periodDescription() }}. Prueba seleccionando otro
+          rango de fechas o consulta todo el histórico.
+        </p>
+        @if (period() !== 'all') {
+          <button type="button" class="btn btn--ghost" (click)="selectPeriod('all')">
+            Ver todo el histórico
+          </button>
+        }
+      </section>
+    } @else {
+      <section class="panel chart-panel" aria-labelledby="grafico-diario-titulo">
+        <div class="panel__head">
+          <div>
+            <h2 id="grafico-diario-titulo">Actividad por día</h2>
+            <p class="subtitle">{{ periodDescription() }}</p>
+          </div>
+          <div class="panel__tools">
+            <div class="segmented segmented--sm" role="group" aria-label="Métrica del gráfico">
+              <button
+                type="button"
+                [attr.aria-pressed]="chartMetric() === 'orders'"
+                (click)="chartMetric.set('orders')"
+              >
+                Pedidos
+              </button>
+              <button
+                type="button"
+                [attr.aria-pressed]="chartMetric() === 'revenue'"
+                (click)="chartMetric.set('revenue')"
+              >
+                Ingresos ($)
+              </button>
+            </div>
+            <button
+              type="button"
+              class="btn btn--ghost btn--sm"
+              [attr.aria-expanded]="showChartTable()"
+              aria-controls="tabla-actividad-diaria"
+              (click)="toggleChartTable()"
+            >
+              {{ showChartTable() ? 'Ocultar tabla' : 'Ver tabla de datos' }}
+            </button>
+          </div>
+        </div>
+
+        @if (dailyHasData()) {
+          <figure class="chart-figure">
+            <svg
+              class="daily-svg"
+              role="img"
+              [attr.aria-label]="chartSummary()"
+              [attr.viewBox]="'0 0 ' + dailyChart().viewWidth + ' ' + dailyChart().viewHeight"
+              preserveAspectRatio="xMidYMid meet"
+            >
+              <title>
+                Actividad diaria ({{ chartMetric() === 'orders' ? 'pedidos' : 'ingresos aprobados' }})
+              </title>
+              <desc>{{ chartSummary() }}</desc>
+
+              <line
+                class="chart-axis"
+                x1="16"
+                [attr.y1]="dailyChart().plotBottom"
+                [attr.x2]="dailyChart().viewWidth - 16"
+                [attr.y2]="dailyChart().plotBottom"
+              />
+
+              @for (bar of dailyChart().bars; track bar.date) {
+                <g class="chart-bar-group">
+                  @if (bar.height > 0) {
+                    <rect
+                      class="chart-bar"
+                      [class.chart-bar--revenue]="chartMetric() === 'revenue'"
+                      [attr.x]="bar.x"
+                      [attr.y]="bar.y"
+                      [attr.width]="bar.width"
+                      [attr.height]="bar.height"
+                      rx="4"
+                    >
+                      <title>
+                        {{ bar.label }}:
+                        {{ chartMetric() === 'orders' ? bar.value + ' pedidos' : formatMoney(bar.value) }}
+                      </title>
+                    </rect>
+                    @if (dailyChart().bars.length <= 14) {
+                      <text
+                        class="chart-value"
+                        [attr.x]="bar.x + bar.width / 2"
+                        [attr.y]="bar.y - 6"
+                        text-anchor="middle"
+                      >
+                        {{ chartMetric() === 'orders' ? bar.value : formatMoney(bar.value) }}
+                      </text>
+                    }
+                  }
+                  @if (bar.showAxisLabel) {
+                    <text
+                      class="chart-tick"
+                      [attr.x]="bar.x + bar.width / 2"
+                      [attr.y]="dailyChart().plotBottom + 18"
+                      text-anchor="middle"
+                    >
+                      {{ bar.label }}
+                    </text>
+                  }
+                </g>
+              }
+            </svg>
+            <figcaption class="sr-only">{{ chartSummary() }}</figcaption>
+          </figure>
+
+          <div
+            id="tabla-actividad-diaria"
+            class="table-wrap chart-table"
+            [class.sr-only]="!showChartTable()"
+          >
+            <table>
+              <caption>
+                Detalle diario de pedidos e ingresos aprobados ({{ periodDescription() }})
+              </caption>
+              <thead>
+                <tr>
+                  <th scope="col">Fecha</th>
+                  <th scope="col" class="num">Pedidos</th>
+                  <th scope="col" class="num">Cancelados</th>
+                  <th scope="col" class="num">Ingresos aprobados</th>
+                </tr>
+              </thead>
+              <tbody>
+                @for (day of dailySeries(); track day.date) {
+                  <tr>
+                    <td>{{ day.label }} ({{ day.date }})</td>
+                    <td class="num">{{ day.orders }}</td>
+                    <td class="num">{{ day.cancelled }}</td>
+                    <td class="num">{{ formatMoney(day.revenue) }}</td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+        } @else {
+          <p class="empty">No hay pedidos detallados por día para este periodo.</p>
+        }
+      </section>
+
+      <div class="split-grid">
+        <section class="panel" aria-labelledby="estados-titulo">
+          <h2 id="estados-titulo">Pedidos por estado</h2>
+          <ul class="breakdown-list">
+            @for (item of statusBreakdown(); track item.status) {
+              <li class="breakdown-item">
+                <div class="breakdown-item__head">
+                  <span class="breakdown-item__label">{{ item.label }}</span>
+                  <span class="breakdown-item__value">
+                    <strong>{{ item.count }}</strong>
+                    <span class="meta">({{ item.percentage }} %)</span>
+                  </span>
+                </div>
+                <div class="meter" aria-hidden="true">
+                  <div
+                    [class]="
+                      'meter__fill meter__fill--' +
+                      (item.status === 'cancelado'
+                        ? 'danger'
+                        : item.status === 'entregado'
+                          ? 'success'
+                          : 'accent')
+                    "
+                    [style.width.%]="item.percentage"
+                  ></div>
+                </div>
+              </li>
+            }
+          </ul>
+
+          <h3 class="subhead">Por modalidad</h3>
+          <ul class="breakdown-list">
+            @for (mod of modalityBreakdown(); track mod.key) {
+              <li class="breakdown-item">
+                <div class="breakdown-item__head">
+                  <span class="breakdown-item__label">{{ mod.label }}</span>
+                  <span class="breakdown-item__value">
+                    <strong>{{ mod.count }}</strong>
+                    <span class="meta">({{ mod.percentage }} %)</span>
+                  </span>
+                </div>
+                <div class="meter" aria-hidden="true">
+                  <div
+                    class="meter__fill meter__fill--highlight"
+                    [style.width.%]="mod.percentage"
+                  ></div>
+                </div>
+              </li>
+            }
+          </ul>
+        </section>
+
+        <section class="panel" aria-labelledby="populares-titulo">
+          <h2 id="populares-titulo">Productos más vendidos</h2>
+          <p class="subtitle">Top 5 por unidades vendidas (sin pedidos cancelados)</p>
+
+          @if (data.popularProducts.length) {
+            <div class="table-wrap">
+              <table>
+                <caption class="sr-only">
+                  Productos más vendidos del periodo
+                </caption>
+                <thead>
+                  <tr>
+                    <th scope="col">#</th>
+                    <th scope="col">Producto</th>
+                    <th scope="col" class="num">Unidades</th>
+                    <th scope="col" class="num">Precio</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  @for (prod of data.popularProducts; track prod.id; let idx = $index) {
+                    <tr>
+                      <td class="rank">{{ idx + 1 }}</td>
+                      <td class="name">{{ prod.nombre }}</td>
+                      <td class="num">
+                        <strong>{{ prod.totalVendido }}</strong>
+                      </td>
+                      <td class="num">{{ formatMoney(prod.precio) }}</td>
+                    </tr>
+                  }
+                </tbody>
+              </table>
+            </div>
+          } @else {
+            <p class="empty">Sin productos vendidos en pedidos activos de este periodo.</p>
+          }
+        </section>
+      </div>
+    }
+  }
+}

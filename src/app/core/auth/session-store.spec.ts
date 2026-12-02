@@ -50,6 +50,15 @@ describe('SessionStore', () => {
     expect(store.expired()).toBe(false);
   });
 
+  it('actualiza los datos del usuario en memoria y en sessionStorage', () => {
+    const store = TestBed.inject(SessionStore);
+    store.start(fakeJwt(3600), staffUser({ nombres: 'Laura', telefono: null }));
+    store.updateUser({ nombres: 'Laura María', telefono: '0991112222' });
+    expect(store.user()?.nombres).toBe('Laura María');
+    expect(store.user()?.telefono).toBe('0991112222');
+    expect(JSON.parse(sessionStorage.getItem('sh_user')!).nombres).toBe('Laura María');
+  });
+
   it('salir no marca la sesión como expirada', () => {
     const store = TestBed.inject(SessionStore);
     store.start(fakeJwt(3600), staffUser());

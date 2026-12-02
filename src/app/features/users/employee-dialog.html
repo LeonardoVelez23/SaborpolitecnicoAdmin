@@ -1,0 +1,281 @@
+<dialog #dialog class="dialog dialog--wide" aria-labelledby="empleado-titulo" (close)="closed.emit()">
+  <form novalidate (submit)="onSubmit($event)">
+    <h2 id="empleado-titulo">{{ isEditing() ? 'Editar empleado' : 'Nuevo empleado' }}</h2>
+
+    @if (serverError(); as message) {
+      <p class="banner banner--error" role="alert">{{ message }}</p>
+    }
+
+    <div class="grid">
+      <div class="field">
+        <label for="u-nombres">Nombres</label>
+        <input
+          id="u-nombres"
+          type="text"
+          autocomplete="given-name"
+          maxlength="100"
+          [value]="draft().nombres"
+          [disabled]="busy()"
+          [attr.aria-invalid]="!!fieldErrors().nombres"
+          [attr.aria-describedby]="fieldErrors().nombres ? 'u-nombres-error' : null"
+          (input)="setField('nombres', $any($event.target).value)"
+        />
+        @if (fieldErrors().nombres; as err) {
+          <p id="u-nombres-error" class="field__error" role="alert">{{ err }}</p>
+        }
+      </div>
+
+      <div class="field">
+        <label for="u-apellidos">Apellidos</label>
+        <input
+          id="u-apellidos"
+          type="text"
+          autocomplete="family-name"
+          maxlength="100"
+          [value]="draft().apellidos"
+          [disabled]="busy()"
+          [attr.aria-invalid]="!!fieldErrors().apellidos"
+          [attr.aria-describedby]="fieldErrors().apellidos ? 'u-apellidos-error' : null"
+          (input)="setField('apellidos', $any($event.target).value)"
+        />
+        @if (fieldErrors().apellidos; as err) {
+          <p id="u-apellidos-error" class="field__error" role="alert">{{ err }}</p>
+        }
+      </div>
+    </div>
+
+    <div class="grid">
+      <div class="field">
+        <label for="u-identificacion">Identificación</label>
+        <input
+          id="u-identificacion"
+          type="text"
+          autocomplete="off"
+          maxlength="20"
+          [value]="draft().identificacion"
+          [disabled]="busy()"
+          [attr.aria-invalid]="!!fieldErrors().identificacion"
+          [attr.aria-describedby]="fieldErrors().identificacion ? 'u-identificacion-error' : null"
+          (input)="setField('identificacion', $any($event.target).value)"
+        />
+        @if (fieldErrors().identificacion; as err) {
+          <p id="u-identificacion-error" class="field__error" role="alert">{{ err }}</p>
+        }
+      </div>
+
+      <div class="field">
+        <label for="u-telefono">Teléfono <span class="optional">(opcional)</span></label>
+        <input
+          id="u-telefono"
+          type="tel"
+          autocomplete="tel"
+          maxlength="20"
+          [value]="draft().telefono"
+          [disabled]="busy()"
+          [attr.aria-invalid]="!!fieldErrors().telefono"
+          [attr.aria-describedby]="fieldErrors().telefono ? 'u-telefono-error' : null"
+          (input)="setField('telefono', $any($event.target).value)"
+        />
+        @if (fieldErrors().telefono; as err) {
+          <p id="u-telefono-error" class="field__error" role="alert">{{ err }}</p>
+        }
+      </div>
+    </div>
+
+    <div class="field">
+      <label for="u-correo">Correo electrónico</label>
+      <input
+        id="u-correo"
+        type="email"
+        autocomplete="email"
+        maxlength="150"
+        [value]="draft().correo_electronico"
+        [disabled]="busy()"
+        [attr.aria-invalid]="!!fieldErrors().correo_electronico"
+        [attr.aria-describedby]="fieldErrors().correo_electronico ? 'u-correo-error' : null"
+        (input)="setField('correo_electronico', $any($event.target).value)"
+      />
+      @if (fieldErrors().correo_electronico; as err) {
+        <p id="u-correo-error" class="field__error" role="alert">{{ err }}</p>
+      }
+    </div>
+
+    <div class="grid">
+      <div class="field">
+        <label for="u-cargo">Cargo</label>
+        <select
+          id="u-cargo"
+          [value]="draft().cargo"
+          [disabled]="busy()"
+          [attr.aria-invalid]="!!fieldErrors().cargo"
+          [attr.aria-describedby]="fieldErrors().cargo ? 'u-cargo-ayuda u-cargo-error' : 'u-cargo-ayuda'"
+          (change)="setField('cargo', $any($event.target).value)"
+        >
+          @for (opt of cargoOptions(); track opt.value) {
+            <option [value]="opt.value" [selected]="opt.value === draft().cargo">
+              {{ opt.label }} ({{ opt.scopeLabel }})
+            </option>
+          }
+        </select>
+        <p id="u-cargo-ayuda" class="optional hint">
+          Solo se muestran cargos dentro de tu alcance.
+        </p>
+        @if (fieldErrors().cargo; as err) {
+          <p id="u-cargo-error" class="field__error" role="alert">{{ err }}</p>
+        }
+      </div>
+
+      <div class="field">
+        <label for="u-turno">Turno <span class="optional">(opcional)</span></label>
+        <input
+          id="u-turno"
+          type="text"
+          list="u-turnos-lista"
+          autocomplete="off"
+          maxlength="50"
+          placeholder="Ej. Mañana, Tarde"
+          [value]="draft().turno_trabajo"
+          [disabled]="busy()"
+          [attr.aria-invalid]="!!fieldErrors().turno_trabajo"
+          [attr.aria-describedby]="fieldErrors().turno_trabajo ? 'u-turno-error' : null"
+          (input)="setField('turno_trabajo', $any($event.target).value)"
+        />
+        <datalist id="u-turnos-lista">
+          @for (s of shiftSuggestions; track s) {
+            <option [value]="s"></option>
+          }
+        </datalist>
+        @if (fieldErrors().turno_trabajo; as err) {
+          <p id="u-turno-error" class="field__error" role="alert">{{ err }}</p>
+        }
+      </div>
+    </div>
+
+    @switch (locationMode()) {
+      @case ('branch_select') {
+        <div class="field">
+          <label for="u-sucursal">Sucursal</label>
+          <select
+            id="u-sucursal"
+            [value]="draft().sucursal_id"
+            [disabled]="busy()"
+            [attr.aria-invalid]="!!fieldErrors().sucursal_id"
+            [attr.aria-describedby]="fieldErrors().sucursal_id ? 'u-sucursal-error' : null"
+            (change)="setField('sucursal_id', $any($event.target).value)"
+          >
+            <option value="">Elige una sucursal</option>
+            @for (b of branches(); track b.id) {
+              <option [value]="b.id" [selected]="'' + b.id === draft().sucursal_id">
+                {{ b.restaurante?.nombre ? b.restaurante?.nombre + ' · ' : '' }}{{ b.nombre }}
+              </option>
+            }
+          </select>
+          @if (fieldErrors().sucursal_id; as err) {
+            <p id="u-sucursal-error" class="field__error" role="alert">{{ err }}</p>
+          }
+        </div>
+      }
+      @case ('restaurant_select') {
+        <div class="field">
+          <label for="u-restaurante">Restaurante</label>
+          <select
+            id="u-restaurante"
+            [value]="draft().restaurante_id"
+            [disabled]="busy()"
+            [attr.aria-invalid]="!!fieldErrors().restaurante_id"
+            [attr.aria-describedby]="fieldErrors().restaurante_id ? 'u-restaurante-error' : null"
+            (change)="setField('restaurante_id', $any($event.target).value)"
+          >
+            <option value="">Elige un restaurante</option>
+            @for (r of restaurants(); track r.id) {
+              <option [value]="r.id" [selected]="'' + r.id === draft().restaurante_id">
+                {{ r.nombre }}
+              </option>
+            }
+          </select>
+          @if (fieldErrors().restaurante_id; as err) {
+            <p id="u-restaurante-error" class="field__error" role="alert">{{ err }}</p>
+          }
+        </div>
+      }
+      @case ('branch_fixed') {
+        <p class="scope-note">
+          Este empleado quedará asignado a tu sucursal actual.
+        </p>
+      }
+      @case ('restaurant_fixed') {
+        <p class="scope-note">
+          Este cargo gestionará todas las sucursales de tu restaurante.
+        </p>
+      }
+      @case ('none') {
+        <p class="scope-note">
+          Este cargo tiene alcance en toda la plataforma (sin sucursal fija).
+        </p>
+      }
+    }
+
+    @if (canResetPassword()) {
+      <div class="field">
+        <label for="u-contrasenia">
+          {{ isEditing() ? 'Nueva contraseña' : 'Contraseña inicial' }}
+          @if (isEditing()) {
+            <span class="optional">(opcional, déjala vacía para no cambiarla)</span>
+          }
+        </label>
+        <div class="password-input">
+          <input
+            id="u-contrasenia"
+            [type]="showPassword() ? 'text' : 'password'"
+            autocomplete="new-password"
+            [value]="draft().contrasenia"
+            [disabled]="busy()"
+            [attr.aria-invalid]="!!fieldErrors().contrasenia"
+            [attr.aria-describedby]="
+              fieldErrors().contrasenia
+                ? 'u-contrasenia-requisitos u-contrasenia-error'
+                : 'u-contrasenia-requisitos'
+            "
+            (input)="setField('contrasenia', $any($event.target).value)"
+          />
+          <button
+            type="button"
+            class="btn btn--ghost password-input__toggle"
+            [attr.aria-pressed]="showPassword()"
+            (click)="togglePasswordVisibility()"
+          >
+            {{ showPassword() ? 'Ocultar' : 'Mostrar' }}
+          </button>
+        </div>
+        @if (fieldErrors().contrasenia; as err) {
+          <p id="u-contrasenia-error" class="field__error" role="alert">{{ err }}</p>
+        }
+        @if (showLivePolicy()) {
+          <ul id="u-contrasenia-requisitos" class="policy-list" aria-label="Requisitos de contraseña">
+            @for (req of requirements(); track req.id) {
+              <li class="policy-list__item" [class.policy-list__item--met]="req.met">
+                <span class="policy-list__icon" aria-hidden="true">{{ req.met ? '✓' : '○' }}</span>
+                <span>{{ req.label }}</span>
+                <span class="sr-only">{{ req.met ? ' — cumplido' : ' — pendiente' }}</span>
+              </li>
+            }
+          </ul>
+        }
+      </div>
+    } @else if (isSelf()) {
+      <p class="scope-note">
+        Para cambiar tu propia contraseña necesitas verificación por código en
+        <a routerLink="/perfil" (click)="close()">Mi perfil</a>.
+      </p>
+    }
+
+    <div class="dialog__actions">
+      <button type="button" class="btn btn--ghost" [disabled]="busy()" (click)="close()">
+        Cancelar
+      </button>
+      <button type="submit" class="btn btn--primary" [disabled]="busy()" [attr.aria-busy]="busy()">
+        {{ busy() ? 'Guardando…' : isEditing() ? 'Guardar cambios' : 'Crear empleado' }}
+      </button>
+    </div>
+  </form>
+</dialog>
