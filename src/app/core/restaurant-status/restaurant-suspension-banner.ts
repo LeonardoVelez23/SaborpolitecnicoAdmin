@@ -1,11 +1,22 @@
 import { ChangeDetectionStrategy, Component, computed, input } from '@angular/core';
-import { formatSuspensionDate, isSuspended, MyRestaurantStatus } from './restaurant-status-rules';
+import { StaffUser } from '../auth/session-store';
+import {
+  formatSuspensionDate,
+  isSuspended,
+  membershipNotice,
+  MyRestaurantStatus,
+} from './restaurant-status-rules';
 
 /** Aviso persistente (no descartable) cuando el restaurante del usuario está suspendido. */
 @Component({
   selector: 'sh-restaurant-suspension-banner',
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
+    @if (notice(); as text) {
+      <div class="membership" role="status">
+        <p>{{ text }}</p>
+      </div>
+    }
     @if (visible()) {
       <div class="suspension" role="alert">
         <p class="suspension__title">
@@ -21,6 +32,15 @@ import { formatSuspensionDate, isSuspended, MyRestaurantStatus } from './restaur
     }
   `,
   styles: `
+    .membership {
+      padding: 0.75rem 1.25rem;
+      background: var(--sh-warning-muted);
+      border-bottom: 2px solid var(--sh-warning);
+      color: var(--sh-warning);
+    }
+    .membership p {
+      margin: 0;
+    }
     .suspension {
       margin: 0;
       padding: 0.75rem 1.25rem;
@@ -43,6 +63,9 @@ import { formatSuspensionDate, isSuspended, MyRestaurantStatus } from './restaur
 })
 export class RestaurantSuspensionBanner {
   readonly status = input<MyRestaurantStatus | undefined>(undefined);
+  /** Usuario actual: solo admin_restaurante y admin ven el aviso de membresía. */
+  readonly user = input<Pick<StaffUser, 'rol' | 'cargo'> | undefined>(undefined);
+  protected readonly notice = computed(() => membershipNotice(this.status(), this.user()));
   protected readonly visible = computed(() => isSuspended(this.status()));
   protected readonly date = computed(() => formatSuspensionDate(this.status()?.suspendido_en));
 }

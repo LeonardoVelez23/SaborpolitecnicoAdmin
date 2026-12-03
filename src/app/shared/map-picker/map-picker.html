@@ -1,0 +1,17 @@
+<div class="map-picker">
+  <div
+    #map
+    class="map-picker__map"
+    role="region"
+    aria-label="Mapa para ubicar la sucursal. También puedes escribir la latitud y la longitud en los campos."
+  ></div>
+  <div class="map-picker__actions">
+    <button type="button" class="btn btn--ghost" [disabled]="locating()" (click)="useMyLocation()">
+      Usar mi ubicación
+    </button>
+    <span class="optional">Haz clic en el mapa o arrastra el marcador.</span>
+  </div>
+  @if (status(); as message) {
+    <p class="map-picker__status" role="status">{{ message }}</p>
+  }
+</div>

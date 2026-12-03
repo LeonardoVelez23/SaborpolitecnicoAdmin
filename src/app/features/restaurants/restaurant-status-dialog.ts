@@ -17,6 +17,7 @@ import {
   SUSPENSION_REASON_EXAMPLE,
   validateSuspensionReason,
 } from '../../core/restaurant-status/restaurant-status-rules';
+import { SUSPENSION_REASON_EXPIRED } from './membership-rules';
 import { Restaurant, RestaurantsApi } from './restaurants-api';
 
 /** Diálogo de confirmación para suspender o reactivar un restaurante (RF-35, RN-22). */
@@ -52,7 +53,10 @@ export class RestaurantStatusDialog {
 
   constructor() {
     afterNextRender(() => {
-      this.reason.set(this.restaurant().motivo_suspension ?? '');
+      const r = this.restaurant();
+      const suggested =
+        r.estado === 'activo' && r.membresia_estado === 'vencida' ? SUSPENSION_REASON_EXPIRED : '';
+      this.reason.set(r.motivo_suspension ?? suggested);
       const el = this.dialog().nativeElement;
       el.showModal?.();
       el.querySelector<HTMLButtonElement>('button[type="button"]')?.focus();

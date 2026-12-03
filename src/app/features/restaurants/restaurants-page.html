@@ -53,6 +53,38 @@
       </div>
     </div>
 
+    @if (loaded()) {
+      <div class="membership-summary" role="group" aria-label="Resumen de membresías">
+        <button
+          type="button"
+          class="summary-card summary-card--danger"
+          [attr.aria-pressed]="membershipFilter() === 'vencida'"
+          (click)="toggleMembershipFilter('vencida')"
+        >
+          <span class="summary-card__count">{{ membershipSummary().vencidas }}</span>
+          <span>{{ membershipSummary().vencidas === 1 ? 'Vencida' : 'Vencidas' }}</span>
+        </button>
+        <button
+          type="button"
+          class="summary-card summary-card--warning"
+          [attr.aria-pressed]="membershipFilter() === 'por_vencer'"
+          (click)="toggleMembershipFilter('por_vencer')"
+        >
+          <span class="summary-card__count">{{ membershipSummary().porVencer }}</span>
+          <span>Por vencer (7 días)</span>
+        </button>
+        <button
+          type="button"
+          class="summary-card"
+          [attr.aria-pressed]="membershipFilter() === 'suspendido'"
+          (click)="toggleMembershipFilter('suspendido')"
+        >
+          <span class="summary-card__count">{{ membershipSummary().suspendidos }}</span>
+          <span>{{ membershipSummary().suspendidos === 1 ? 'Suspendido' : 'Suspendidos' }}</span>
+        </button>
+      </div>
+    }
+
     <div class="filters-grid">
       <div class="field">
         <label for="restaurantes-buscar">Buscar</label>
@@ -64,6 +96,19 @@
           [value]="searchText()"
           (input)="searchText.set($any($event.target).value)"
         />
+      </div>
+
+      <div class="field">
+        <label for="restaurantes-membresia">Membresía</label>
+        <select
+          id="restaurantes-membresia"
+          [value]="membershipFilter()"
+          (change)="membershipFilter.set($any($event.target).value)"
+        >
+          @for (opt of membershipFilters; track opt.value) {
+            <option [value]="opt.value">{{ opt.label }}</option>
+          }
+        </select>
       </div>
 
       <div class="field">
@@ -96,6 +141,7 @@
               <tr>
                 <th scope="col">Restaurante</th>
                 <th scope="col">Estado</th>
+                <th scope="col">Membresía</th>
                 <th scope="col">Sucursales</th>
                 <th scope="col"><span class="sr-only">Acciones</span></th>
               </tr>
@@ -134,6 +180,13 @@
                       }
                     }
                   </td>
+                  <td>
+                    @let chipInfo = chip(r);
+                    <span [class]="'badge badge--' + chipInfo.tone">{{ chipInfo.label }}</span>
+                    @if (formatMembershipDate(r.membresia_vence_en); as due) {
+                      <span class="meta">Vence el {{ due }}</span>
+                    }
+                  </td>
                   <td class="mono">
                     <span>{{ formatBranchCount(summary) }}</span>
                     @if (summary.total > 0 && summary.active < summary.total) {
@@ -143,6 +196,24 @@
                     }
                   </td>
                   <td class="actions">
+                    <button
+                      type="button"
+                      class="link-button action-btn"
+                      [attr.data-restaurant-action]="'renew-' + r.id"
+                      [attr.aria-label]="'Renovar membresía de ' + r.nombre"
+                      (click)="openRenew(r, $event.currentTarget)"
+                    >
+                      Renovar
+                    </button>
+                    <button
+                      type="button"
+                      class="link-button action-btn"
+                      [attr.data-restaurant-action]="'expiry-' + r.id"
+                      [attr.aria-label]="'Cambiar vencimiento de ' + r.nombre"
+                      (click)="openExpiry(r, $event.currentTarget)"
+                    >
+                      Cambiar vencimiento
+                    </button>
                     <button
                       type="button"
                       class="link-button action-btn"
@@ -242,6 +313,22 @@
     [restaurant]="target"
     [editReason]="true"
     (saved)="onReasonUpdated($event)"
+    (closed)="onDialogClosed()"
+  />
+}
+
+@if (renewing(); as target) {
+  <sh-restaurant-renew-dialog
+    [restaurant]="target"
+    (saved)="onMembershipUpdated($event)"
+    (closed)="onDialogClosed()"
+  />
+}
+
+@if (editingExpiry(); as target) {
+  <sh-restaurant-expiry-dialog
+    [restaurant]="target"
+    (saved)="onMembershipUpdated($event)"
     (closed)="onDialogClosed()"
   />
 }

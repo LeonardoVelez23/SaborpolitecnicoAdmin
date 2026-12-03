@@ -12,6 +12,7 @@ import {
 } from '@angular/core';
 import { form, FormField, maxLength, submit, validate } from '@angular/forms/signals';
 import { errorMessage } from '../../core/api/api';
+import { MapPicker, PickedPosition } from '../../shared/map-picker/map-picker';
 import { BranchesApi, DayKey, ManagedBranch, RestaurantRef } from './branches-api';
 import {
   BranchDraft,
@@ -30,7 +31,7 @@ import {
 /** Crear o editar una sucursal con ubicación y horario (RF-36, RN-24). */
 @Component({
   selector: 'sh-branch-dialog',
-  imports: [FormField],
+  imports: [FormField, MapPicker],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './branch-dialog.html',
   styleUrls: ['../../core/ui/dialog.css', './branch-dialog.css'],
@@ -154,6 +155,10 @@ export class BranchDialog {
     const pair = parseCoordinatePair(value, false);
     if (!pair) return;
     this.applyCoordinatePair(pair.latitud, pair.longitud);
+  }
+
+  protected onMapPosition(position: PickedPosition): void {
+    this.applyCoordinatePair(position.latitud, position.longitud);
   }
 
   protected clearCoordinates(): void {

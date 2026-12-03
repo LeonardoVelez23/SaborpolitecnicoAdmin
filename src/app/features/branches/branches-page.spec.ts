@@ -1,6 +1,8 @@
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
+import { By } from '@angular/platform-browser';
+import { MapPicker } from '../../shared/map-picker/map-picker';
 import { API_BASE_URL } from '../../core/api/api';
 import { SessionStore, StaffUser } from '../../core/auth/session-store';
 import { fakeJwt, staffUser } from '../../core/auth/testing';
@@ -311,5 +313,26 @@ describe('BranchesPage', () => {
     backend.expectNone(`${API}/restaurantes`);
     expect(el.querySelector('.btn--primary')).toBeNull();
     expect(el.querySelector('[aria-label="Desactivar Principal"]')).toBeNull();
+  });
+
+  it('el selector de mapa actualiza latitud y longitud, y los campos le pasan el punto', async () => {
+    const { fixture, el } = await render({
+      rol: 'admin',
+      cargo: 'admin_restaurante',
+      restaurante_id: 1,
+      sucursal_id: null,
+    });
+    (el.querySelector('.btn--primary') as HTMLButtonElement).click();
+    await fixture.whenStable();
+
+    const picker = fixture.debugElement.query(By.directive(MapPicker));
+    picker.componentInstance.positionChange.emit({ latitud: '-0.18', longitud: '-78.46' });
+    await fixture.whenStable();
+    expect(el.querySelector<HTMLInputElement>('#s-latitud')!.value).toBe('-0.18');
+    expect(el.querySelector<HTMLInputElement>('#s-longitud')!.value).toBe('-78.46');
+
+    type(el, '#s-latitud', '-1.5');
+    await fixture.whenStable();
+    expect(picker.componentInstance.latitud()).toBe('-1.5');
   });
 });

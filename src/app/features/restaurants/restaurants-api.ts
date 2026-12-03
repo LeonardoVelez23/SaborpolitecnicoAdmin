@@ -15,6 +15,11 @@ export interface Restaurant {
   estado: RestaurantStatus;
   motivo_suspension?: string | null;
   suspendido_en?: string | null;
+  /** Membresía (SaaS): fecha 'YYYY-MM-DD' de vencimiento y estado calculado por el servidor. */
+  membresia_vence_en?: string | null;
+  membresia_estado?: 'sin_fecha' | 'al_dia' | 'por_vencer' | 'vencida';
+  membresia_dias_restantes?: number | null;
+  sucursales_total?: number;
   createdAt?: string;
   updatedAt?: string;
 }
@@ -34,6 +39,8 @@ export interface RestaurantUpdateInput {
   estado?: RestaurantStatus;
   /** Solo con `estado: 'suspendido'` o con el restaurante ya suspendido (1–500). */
   motivo_suspension?: string;
+  /** Solo superadmin; `null` quita la fecha. */
+  membresia_vence_en?: string | null;
 }
 
 /** Gestión de restaurantes de la plataforma (RF-35, RN-22, RN-24). */
@@ -70,6 +77,23 @@ export class RestaurantsApi {
       id,
       motivo ? { estado: 'suspendido', motivo_suspension: motivo } : { estado: 'suspendido' },
     );
+  }
+
+  /** Renueva la membresía N meses (solo superadmin); no reactiva el restaurante. */
+  renew(id: number, meses: number): Promise<Restaurant> {
+    return data(
+      this.http.post<ApiResponse<Restaurant>>(
+        `${this.baseUrl}/restaurantes/${id}/membresia/renovar`,
+        {
+          meses,
+        },
+      ),
+    );
+  }
+
+  /** Fija o quita (`null`) el vencimiento de la membresía. */
+  setMembershipExpiry(id: number, fecha: string | null): Promise<Restaurant> {
+    return this.update(id, { membresia_vence_en: fecha });
   }
 
   /** Corrige el motivo de un restaurante ya suspendido. */

@@ -112,6 +112,12 @@
           {{ coordinatesHelp }}. Puedes pegar «lat, lng» en un solo campo.
         </p>
 
+        <sh-map-picker
+          [latitud]="model().latitud"
+          [longitud]="model().longitud"
+          (positionChange)="onMapPosition($event)"
+        />
+
         <div class="grid coords__grid">
           <div class="field">
             <label for="s-latitud">Latitud</label>
