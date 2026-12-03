@@ -52,9 +52,9 @@ src/app/
 | A0–A2 | Proyecto, tokens, sesión del personal, login, recuperar contraseña, shell con menú por rol | Hecho (24-11-2026) |
 | A3 | Pedidos: tablero, estados, responsables, cancelación, pedido asistido y cobro en caja (RN-14: referencia obligatoria con tarjeta o transferencia; estado `reembolsado`) | Hecho (24-11-2026); la búsqueda de clientes necesita el backend con la etapa 8 desplegada |
 | A4 | Productos y categorías (`imagen_codigo`) | Hecho (24-11-2026) |
-| A5 | Dashboard e historial de ventas | Pendiente |
-| A6 | Usuarios (empleados; clientes afiliados con búsqueda exacta, afiliación presencial y bloqueo) y Mi perfil | Pendiente |
-| A7 | Restaurantes y sucursales (superadmin y admin de restaurante) | Pendiente |
+| A5 | Dashboard e historial de ventas | Hecho |
+| A6 | Usuarios (empleados; clientes afiliados con búsqueda exacta, afiliación presencial y bloqueo) y Mi perfil | Hecho |
+| A7 | Restaurantes y sucursales (superadmin y admin de restaurante), membresía y suspensión con motivo | Hecho (03-12-2026) |
 | A8 | Publicación en Firebase Hosting y dominio en `CORS_ORIGIN` | Hecho (03-12-2026) |
 
 ## Publicación (Firebase Hosting)
