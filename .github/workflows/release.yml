@@ -118,3 +118,47 @@ jobs:
           tag_name: ${{ steps.version.outputs.tag }}
           name: ${{ steps.version.outputs.tag }}
           generate_release_notes: true
+
+  hosting:
+    name: Firebase Hosting
+    needs: release
+    runs-on: ubuntu-latest
+    environment: firebase-hosting
+    steps:
+      - name: Comprobar credenciales
+        id: cred
+        env:
+          SA: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+        run: |
+          if [ -z "$SA" ]; then
+            echo "::notice::Falta FIREBASE_SERVICE_ACCOUNT: no se publica el panel."
+            echo "listo=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "listo=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - uses: actions/checkout@v4
+        if: steps.cred.outputs.listo == 'true'
+        with:
+          ref: ${{ github.event.pull_request.merge_commit_sha || github.sha }}
+
+      - uses: actions/setup-node@v4
+        if: steps.cred.outputs.listo == 'true'
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Compilar
+        if: steps.cred.outputs.listo == 'true'
+        run: |
+          npm ci
+          npm run build
+
+      - name: Publicar en Firebase Hosting
+        if: steps.cred.outputs.listo == 'true'
+        uses: FirebaseExtended/action-hosting-deploy@v0
+        with:
+          repoToken: ${{ secrets.GITHUB_TOKEN }}
+          firebaseServiceAccount: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+          projectId: saborhub-74a63
+          channelId: live
