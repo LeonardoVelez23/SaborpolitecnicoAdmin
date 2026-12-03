@@ -76,6 +76,18 @@ describe('ProfilePage', () => {
 
     // No-admin no puede editar turno ni cargo, y no existe botón de cerrar sesión duplicado
     expect(el.querySelector('#p-turno')).toBeNull();
+    for (const [id, help] of [
+      ['#p-correo', 'p-correo-ayuda'],
+      ['#p-identificacion', 'p-identificacion-ayuda'],
+    ]) {
+      const input = el.querySelector<HTMLInputElement>(id)!;
+      expect(input.readOnly).toBe(true);
+      expect(input.hasAttribute('aria-invalid')).toBe(false);
+      expect(input.getAttribute('aria-describedby')).toBe(help);
+      expect(el.querySelector(`#${help}`)?.textContent).toContain(
+        'No se puede cambiar desde tu perfil. Pídelo a un administrador.',
+      );
+    }
     expect(el.textContent).not.toContain('Cerrar sesión');
     expect(el.textContent).toContain('Cajero');
     expect(el.textContent).toContain('Mañana');
@@ -87,10 +99,8 @@ describe('ProfilePage', () => {
     const req = backend.expectOne(`${API}/empleados/7`);
     expect(req.request.method).toBe('PUT');
     expect(req.request.body).toEqual({
-      identificacion: '1709998888',
       nombres: 'Laura María',
       apellidos: 'Díaz',
-      correo_electronico: 'laura@example.com',
       telefono: null,
     });
     req.flush({ success: true, data: { ...ME, nombres: 'Laura María', telefono: null } });
@@ -100,7 +110,7 @@ describe('ProfilePage', () => {
     expect(toast).toHaveBeenCalledWith('Perfil actualizado.');
   });
 
-  it('el admin puede editar su turno de trabajo y muestra error 409 si duplica correo', async () => {
+  it('el admin puede editar su turno de trabajo y muestra el error 409 en el banner', async () => {
     const adminEmployee: Employee = { ...ME, id: 1, cargo: 'admin', turno_trabajo: 'Mañana' };
     const { fixture, el } = await render(
       { id: 1, rol: 'admin', cargo: 'admin', correo_electronico: 'laura@example.com' },
@@ -108,7 +118,6 @@ describe('ProfilePage', () => {
     );
 
     expect(el.querySelector('#p-turno')).not.toBeNull();
-    type(el, '#p-correo', 'duplicado@example.com');
     type(el, '#p-turno', 'Noche');
     el.querySelector<HTMLFormElement>('form')!.dispatchEvent(new Event('submit'));
 
@@ -125,7 +134,7 @@ describe('ProfilePage', () => {
     await fixture.whenStable();
 
     expect(el.querySelector('[role="alert"]')?.textContent).toContain('Ya existe un empleado');
-    expect(el.querySelector('#p-correo')?.getAttribute('aria-invalid')).toBe('true');
+    expect(el.querySelector('#p-correo')?.hasAttribute('aria-invalid')).toBe(false);
   });
 
   it('cambia la contraseña solicitando código OTP y enviándolo a PUT /empleados/{id}', async () => {

@@ -14,6 +14,7 @@ import {
   mapProfileServerError,
   PasswordChangeDraft,
   PasswordField,
+  LOCKED_FIELD_HINT,
   PasswordFieldErrors,
   ProfileDraft,
   ProfileField,
@@ -74,6 +75,7 @@ export class ProfilePage {
   protected readonly passwordBusy = signal(false);
 
   protected readonly shiftSuggestions = SHIFT_SUGGESTIONS;
+  protected readonly lockedFieldHint = LOCKED_FIELD_HINT;
 
   protected readonly roleSummary = computed(() =>
     formatProfileRoleSummary(this.profile()?.cargo ?? this.sessionUser()?.cargo),

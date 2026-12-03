@@ -91,19 +91,13 @@
             <input
               id="p-identificacion"
               type="text"
+              class="input--readonly"
               autocomplete="off"
-              maxlength="20"
+              readonly
               [value]="draft().identificacion"
-              [disabled]="saving()"
-              [attr.aria-invalid]="!!fieldErrors().identificacion"
-              [attr.aria-describedby]="
-                fieldErrors().identificacion ? 'p-identificacion-error' : null
-              "
-              (input)="setProfileField('identificacion', $any($event.target).value)"
+              aria-describedby="p-identificacion-ayuda"
             />
-            @if (fieldErrors().identificacion; as err) {
-              <p id="p-identificacion-error" class="field__error" role="alert">{{ err }}</p>
-            }
+            <p id="p-identificacion-ayuda" class="hint">{{ lockedFieldHint }}</p>
           </div>
 
           <div class="field">
@@ -130,17 +124,13 @@
           <input
             id="p-correo"
             type="email"
+            class="input--readonly"
             autocomplete="email"
-            maxlength="150"
+            readonly
             [value]="draft().correo_electronico"
-            [disabled]="saving()"
-            [attr.aria-invalid]="!!fieldErrors().correo_electronico"
-            [attr.aria-describedby]="fieldErrors().correo_electronico ? 'p-correo-error' : null"
-            (input)="setProfileField('correo_electronico', $any($event.target).value)"
+            aria-describedby="p-correo-ayuda"
           />
-          @if (fieldErrors().correo_electronico; as err) {
-            <p id="p-correo-error" class="field__error" role="alert">{{ err }}</p>
-          }
+          <p id="p-correo-ayuda" class="hint">{{ lockedFieldHint }}</p>
         </div>
 
         @if (canEditShift()) {

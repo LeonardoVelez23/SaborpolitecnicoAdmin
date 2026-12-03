@@ -67,6 +67,17 @@ export const ROLE_LABELS: Record<StaffRole, string> = {
   mesero: 'Mesero',
 };
 
+/** Etiquetas de los cargos con alcance mayor al de sucursal. */
+export const ELEVATED_CARGO_LABELS: Readonly<Record<string, string>> = {
+  [CARGO_ADMIN_RESTAURANTE]: 'Administrador de restaurante',
+  [CARGO_SUPERADMIN]: 'Superadministrador',
+};
+
+/** Etiqueta del cargo si es superadmin o admin de restaurante; si no, `undefined`. */
+export function elevatedCargoLabel(cargo: string | null | undefined): string | undefined {
+  return ELEVATED_CARGO_LABELS[cargo?.trim().toLowerCase() ?? ''];
+}
+
 // ------------------------------------------------------------ Grupos de roles
 
 /** Solo administradores (sucursales, empleados, borrados y bloqueos). */

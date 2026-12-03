@@ -9,7 +9,7 @@ import {
   RouterOutlet,
 } from '@angular/router';
 import { filter, map } from 'rxjs';
-import { menuFor, PROFILE_ITEM, ROLE_LABELS } from '../../core/auth/roles';
+import { elevatedCargoLabel, menuFor, PROFILE_ITEM, ROLE_LABELS } from '../../core/auth/roles';
 import { SessionStore } from '../../core/auth/session-store';
 import { RestaurantStatusStore } from '../../core/restaurant-status/restaurant-status-store';
 import { RestaurantSuspensionBanner } from '../../core/restaurant-status/restaurant-suspension-banner';
@@ -34,6 +34,8 @@ export class Shell {
   protected readonly menu = computed(() => menuFor(this.session.user()));
   protected readonly profileItem = PROFILE_ITEM;
   protected readonly roleLabel = computed(() => {
+    const elevated = elevatedCargoLabel(this.session.user()?.cargo);
+    if (elevated) return elevated;
     const role = this.session.role();
     return role ? ROLE_LABELS[role] : '';
   });

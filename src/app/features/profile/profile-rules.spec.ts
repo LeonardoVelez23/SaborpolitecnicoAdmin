@@ -18,25 +18,24 @@ const VALID_PROFILE: ProfileDraft = {
 };
 
 describe('profile-rules', () => {
-  it('valida los campos obligatorios y formato de correo del perfil', () => {
+  it('valida los campos obligatorios y no valida correo ni identificación', () => {
     const errors = validateProfileDraft(
-      { ...VALID_PROFILE, nombres: '', correo_electronico: 'no-valido' },
+      { ...VALID_PROFILE, nombres: '', correo_electronico: 'no-valido', identificacion: '' },
       false,
     );
-    expect(errors.nombres).toBeTruthy();
-    expect(errors.correo_electronico).toBeTruthy();
+    expect(errors).toEqual({ nombres: 'Ingresa tus nombres.' });
     expect(validateProfileDraft(VALID_PROFILE, false)).toEqual({});
   });
 
   it('no envía cargo nunca y omite turno_trabajo para no-admin', () => {
     const nonAdmin = toProfileUpdateInput(VALID_PROFILE, false);
     expect(nonAdmin).toEqual({
-      identificacion: '1709998888',
       nombres: 'Laura',
       apellidos: 'Díaz',
-      correo_electronico: 'laura@example.com',
       telefono: '0995554444',
     });
+    expect('correo_electronico' in nonAdmin).toBe(false);
+    expect('identificacion' in nonAdmin).toBe(false);
     expect('turno_trabajo' in nonAdmin).toBe(false);
     expect('cargo' in nonAdmin).toBe(false);
 
@@ -64,7 +63,7 @@ describe('profile-rules', () => {
     ).toEqual({});
   });
 
-  it('asigna errores 409/400 de duplicado al campo y al banner', () => {
+  it('muestra errores 409/400 solo en el banner', () => {
     const err = new HttpErrorResponse({
       status: 409,
       error: {
@@ -74,8 +73,7 @@ describe('profile-rules', () => {
     });
     const mapped = mapProfileServerError(err);
     expect(mapped.banner).toContain('Ya existe un empleado');
-    expect(mapped.fieldErrors.identificacion).toBe(mapped.banner);
-    expect(mapped.fieldErrors.correo_electronico).toBe(mapped.banner);
+    expect(mapped.fieldErrors).toEqual({});
   });
 
   it('formatea el resumen de cargo, rol y alcance', () => {
