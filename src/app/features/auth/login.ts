@@ -4,6 +4,7 @@ import { Router, RouterLink } from '@angular/router';
 import { errorMessage } from '../../core/api/api';
 import { AuthApi } from '../../core/auth/auth-api';
 import { homeFor } from '../../core/auth/roles';
+import { PasswordInput } from '../../shared/password-input/password-input';
 import { SessionStore } from '../../core/auth/session-store';
 
 export const CLIENT_NOT_ALLOWED =
@@ -12,7 +13,7 @@ export const CLIENT_NOT_ALLOWED =
 /** Inicio de sesión del personal (RF-02, RF-03). */
 @Component({
   selector: 'sh-login',
-  imports: [FormField, RouterLink],
+  imports: [FormField, PasswordInput, RouterLink],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './login.html',
   styleUrl: './auth-card.css',
@@ -31,7 +32,6 @@ export class Login implements OnInit {
   protected readonly busy = signal(false);
   protected readonly error = signal<string | undefined>(undefined);
   protected readonly expiredNotice = signal(false);
-  protected readonly showPassword = signal(false);
 
   ngOnInit(): void {
     if (this.session.expired()) {

@@ -14,6 +14,7 @@ import { RouterLink } from '@angular/router';
 import { passwordRequirements } from '../../core/auth/password-policy';
 import { StaffUser } from '../../core/auth/session-store';
 import { BranchOption } from '../../core/branches/branch-directory-api';
+import { PasswordInput } from '../../shared/password-input/password-input';
 import { Employee, RestaurantOption, UsersApi } from './users-api';
 import {
   assignableCargosFor,
@@ -49,7 +50,7 @@ const EMPTY_DRAFT: EmployeeDraft = {
 /** Diálogo modal para crear o editar un empleado (RF-07, RF-40, RN-24). */
 @Component({
   selector: 'sh-employee-dialog',
-  imports: [RouterLink],
+  imports: [PasswordInput, RouterLink],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './employee-dialog.html',
   styleUrls: ['../../core/ui/dialog.css', './employee-dialog.css'],
@@ -73,7 +74,6 @@ export class EmployeeDialog {
   readonly closed = output<void>();
 
   protected readonly busy = signal(false);
-  protected readonly showPassword = signal(false);
   protected readonly serverError = signal<string | undefined>(undefined);
   protected readonly fieldErrors = signal<EmployeeFieldErrors>({});
   protected readonly draft = signal<EmployeeDraft>(EMPTY_DRAFT);
@@ -121,10 +121,6 @@ export class EmployeeDialog {
       this.clearFieldError('sucursal_id');
       this.clearFieldError('restaurante_id');
     }
-  }
-
-  protected togglePasswordVisibility(): void {
-    this.showPassword.update((v) => !v);
   }
 
   protected async onSubmit(event: Event): Promise<void> {

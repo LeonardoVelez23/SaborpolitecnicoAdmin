@@ -239,10 +239,10 @@
             <span class="optional">(opcional, déjala vacía para no cambiarla)</span>
           }
         </label>
-        <div class="password-input">
+        <sh-password-input>
           <input
             id="u-contrasenia"
-            [type]="showPassword() ? 'text' : 'password'"
+            type="password"
             autocomplete="new-password"
             [value]="draft().contrasenia"
             [disabled]="busy()"
@@ -254,15 +254,7 @@
             "
             (input)="setField('contrasenia', $any($event.target).value)"
           />
-          <button
-            type="button"
-            class="btn btn--ghost password-input__toggle"
-            [attr.aria-pressed]="showPassword()"
-            (click)="togglePasswordVisibility()"
-          >
-            {{ showPassword() ? 'Ocultar' : 'Mostrar' }}
-          </button>
-        </div>
+        </sh-password-input>
         @if (fieldErrors().contrasenia; as err) {
           <p id="u-contrasenia-error" class="field__error" role="alert">{{ err }}</p>
         }

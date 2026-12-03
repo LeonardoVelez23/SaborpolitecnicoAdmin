@@ -6,10 +6,8 @@ import { AuthApi } from '../../core/auth/auth-api';
 import { Employee } from '../users/users-api';
 
 export interface ProfileUpdateInput {
-  identificacion: string;
   nombres: string;
   apellidos: string;
-  correo_electronico: string;
   telefono: string | null;
   turno_trabajo?: string | null;
 }

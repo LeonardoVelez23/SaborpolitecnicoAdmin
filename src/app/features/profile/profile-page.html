@@ -91,19 +91,13 @@
             <input
               id="p-identificacion"
               type="text"
+              class="input--readonly"
               autocomplete="off"
-              maxlength="20"
+              readonly
               [value]="draft().identificacion"
-              [disabled]="saving()"
-              [attr.aria-invalid]="!!fieldErrors().identificacion"
-              [attr.aria-describedby]="
-                fieldErrors().identificacion ? 'p-identificacion-error' : null
-              "
-              (input)="setProfileField('identificacion', $any($event.target).value)"
+              aria-describedby="p-identificacion-ayuda"
             />
-            @if (fieldErrors().identificacion; as err) {
-              <p id="p-identificacion-error" class="field__error" role="alert">{{ err }}</p>
-            }
+            <p id="p-identificacion-ayuda" class="hint">{{ lockedFieldHint }}</p>
           </div>
 
           <div class="field">
@@ -130,17 +124,13 @@
           <input
             id="p-correo"
             type="email"
+            class="input--readonly"
             autocomplete="email"
-            maxlength="150"
+            readonly
             [value]="draft().correo_electronico"
-            [disabled]="saving()"
-            [attr.aria-invalid]="!!fieldErrors().correo_electronico"
-            [attr.aria-describedby]="fieldErrors().correo_electronico ? 'p-correo-error' : null"
-            (input)="setProfileField('correo_electronico', $any($event.target).value)"
+            aria-describedby="p-correo-ayuda"
           />
-          @if (fieldErrors().correo_electronico; as err) {
-            <p id="p-correo-error" class="field__error" role="alert">{{ err }}</p>
-          }
+          <p id="p-correo-ayuda" class="hint">{{ lockedFieldHint }}</p>
         </div>
 
         @if (canEditShift()) {
@@ -248,10 +238,10 @@
 
           <div class="field">
             <label for="p-nueva-clave">Nueva contraseña</label>
-            <div class="password-input">
+            <sh-password-input>
               <input
                 id="p-nueva-clave"
-                [type]="showPassword() ? 'text' : 'password'"
+                type="password"
                 autocomplete="new-password"
                 [value]="passwordDraft().contrasenia"
                 [disabled]="passwordBusy()"
@@ -263,15 +253,7 @@
                 "
                 (input)="setPasswordField('contrasenia', $any($event.target).value)"
               />
-              <button
-                type="button"
-                class="btn btn--ghost password-input__toggle"
-                [attr.aria-pressed]="showPassword()"
-                (click)="togglePasswordVisibility()"
-              >
-                {{ showPassword() ? 'Ocultar' : 'Mostrar' }}
-              </button>
-            </div>
+            </sh-password-input>
             @if (passwordErrors().contrasenia; as err) {
               <p id="p-nueva-clave-error" class="field__error" role="alert">{{ err }}</p>
             }
@@ -290,18 +272,20 @@
 
           <div class="field">
             <label for="p-confirmar-clave">Confirmar nueva contraseña</label>
-            <input
-              id="p-confirmar-clave"
-              [type]="showPassword() ? 'text' : 'password'"
-              autocomplete="new-password"
-              [value]="passwordDraft().confirmar"
-              [disabled]="passwordBusy()"
-              [attr.aria-invalid]="!!passwordErrors().confirmar"
-              [attr.aria-describedby]="
-                passwordErrors().confirmar ? 'p-confirmar-clave-error' : null
-              "
-              (input)="setPasswordField('confirmar', $any($event.target).value)"
-            />
+            <sh-password-input>
+              <input
+                id="p-confirmar-clave"
+                type="password"
+                autocomplete="new-password"
+                [value]="passwordDraft().confirmar"
+                [disabled]="passwordBusy()"
+                [attr.aria-invalid]="!!passwordErrors().confirmar"
+                [attr.aria-describedby]="
+                  passwordErrors().confirmar ? 'p-confirmar-clave-error' : null
+                "
+                (input)="setPasswordField('confirmar', $any($event.target).value)"
+              />
+            </sh-password-input>
             @if (passwordErrors().confirmar; as err) {
               <p id="p-confirmar-clave-error" class="field__error" role="alert">{{ err }}</p>
             }

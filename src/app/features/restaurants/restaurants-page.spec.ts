@@ -515,6 +515,9 @@ describe('permisos de ruta /restaurantes y menú en Shell', () => {
       (a) => a.textContent?.trim(),
     );
     expect(links).toContain('Restaurantes');
+    expect(
+      (shellFixture.nativeElement as HTMLElement).querySelector('.topbar__role')?.textContent,
+    ).toContain('Superadministrador');
 
     const harness = await RouterTestingHarness.create();
     await harness.navigateByUrl('/restaurantes');
