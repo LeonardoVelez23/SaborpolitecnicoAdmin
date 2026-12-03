@@ -2,8 +2,6 @@ import { Routes } from '@angular/router';
 import { authGuard, guestGuard, homeRedirectGuard, roleGuard } from './core/auth/auth.guards';
 import { ADMIN_ROLES, CLIENTES_ROLES, GESTION, STAFF_ROLES } from './core/auth/roles';
 
-const comingSoon = () => import('./features/coming-soon/coming-soon').then((m) => m.ComingSoon);
-
 export const routes: Routes = [
   {
     path: 'login',
@@ -34,7 +32,8 @@ export const routes: Routes = [
           description:
             'Pedidos, ingresos aprobados, distribución por estado y modalidad y productos más vendidos, con filtro de fechas (RF-29 a RF-33).',
         },
-        loadComponent: comingSoon,
+        loadComponent: () =>
+          import('./features/dashboard/dashboard-page').then((m) => m.DashboardPage),
       },
       {
         path: 'pedidos',
@@ -67,12 +66,12 @@ export const routes: Routes = [
         canActivate: [roleGuard],
         data: {
           roles: GESTION,
-          title: 'Historial de ventas',
+          title: 'Historial de pedidos y pagos',
           stage: 'A5',
           description:
-            'Calendario mensual con los días con ventas y los pedidos del día elegido (RF-34).',
+            'Pedidos y pagos anteriores con filtros por fecha, estado, método de pago y búsqueda (RF-24, RF-34).',
         },
-        loadComponent: comingSoon,
+        loadComponent: () => import('./features/history/history-page').then((m) => m.HistoryPage),
       },
       {
         path: 'productos',
@@ -101,6 +100,21 @@ export const routes: Routes = [
         loadComponent: () => import('./features/clients/clients-page').then((m) => m.ClientsPage),
       },
       {
+        path: 'restaurantes',
+        title: 'Restaurantes · SaborHub',
+        canActivate: [roleGuard],
+        data: {
+          roles: ADMIN_ROLES,
+          permission: 'restaurants.manage',
+          title: 'Restaurantes',
+          stage: 'A7',
+          description:
+            'Restaurantes de la plataforma: alta, edición, suspensión y accesos rápidos a sucursales y administradores (RF-35, RN-22, RN-24).',
+        },
+        loadComponent: () =>
+          import('./features/restaurants/restaurants-page').then((m) => m.RestaurantsPage),
+      },
+      {
         path: 'sucursales',
         title: 'Sucursales · SaborHub',
         canActivate: [roleGuard],
@@ -122,9 +136,9 @@ export const routes: Routes = [
           title: 'Usuarios',
           stage: 'A6',
           description:
-            'Empleados de la sucursal y clientes afiliados al restaurante, con búsqueda exacta, afiliación presencial y bloqueo (RF-07, RF-44).',
+            'Personal del alcance: crear, editar y eliminar empleados según cargo y sucursal (RF-07, RF-40).',
         },
-        loadComponent: comingSoon,
+        loadComponent: () => import('./features/users/users-page').then((m) => m.UsersPage),
       },
       {
         path: 'perfil',
@@ -136,7 +150,7 @@ export const routes: Routes = [
           stage: 'A6',
           description: 'Editar tus datos y cambiar la contraseña con el código del correo (RF-06).',
         },
-        loadComponent: comingSoon,
+        loadComponent: () => import('./features/profile/profile-page').then((m) => m.ProfilePage),
       },
     ],
   },

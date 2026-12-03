@@ -11,11 +11,14 @@ import {
 import { filter, map } from 'rxjs';
 import { menuFor, PROFILE_ITEM, ROLE_LABELS } from '../../core/auth/roles';
 import { SessionStore } from '../../core/auth/session-store';
+import { RestaurantStatusStore } from '../../core/restaurant-status/restaurant-status-store';
+import { RestaurantSuspensionBanner } from '../../core/restaurant-status/restaurant-suspension-banner';
 
 /** Estructura del panel con sesión: menú lateral por rol y cabecera. */
 @Component({
   selector: 'sh-shell',
-  imports: [RouterOutlet, RouterLink, RouterLinkActive],
+  imports: [RouterOutlet, RouterLink, RouterLinkActive, RestaurantSuspensionBanner],
+  providers: [RestaurantStatusStore],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './shell.html',
   styleUrl: './shell.css',
@@ -27,10 +30,8 @@ export class Shell {
   private readonly route = inject(ActivatedRoute);
 
   protected readonly user = this.session.user;
-  protected readonly menu = computed(() => {
-    const role = this.session.role();
-    return role ? menuFor(role) : [];
-  });
+  protected readonly restaurantStatus = inject(RestaurantStatusStore).status;
+  protected readonly menu = computed(() => menuFor(this.session.user()));
   protected readonly profileItem = PROFILE_ITEM;
   protected readonly roleLabel = computed(() => {
     const role = this.session.role();

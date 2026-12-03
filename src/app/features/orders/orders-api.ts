@@ -14,6 +14,15 @@ export interface PersonRef {
   id: number;
   nombres?: string;
   apellidos?: string;
+  identificacion?: string;
+  correo_electronico?: string;
+  telefono?: string | null;
+  es_consumidor_final?: boolean;
+}
+
+export interface TableRef {
+  id: number;
+  nombre: string;
 }
 
 export interface OrderLine {
@@ -36,8 +45,10 @@ export interface Order {
   empleado_id: number | null;
   empleado_preparacion_id: number | null;
   sucursal_id: number;
+  mesa_id?: number | null;
   createdAt: string;
   cliente?: PersonRef | null;
+  mesa?: TableRef | null;
   empleadoResponsable?: PersonRef | null;
   empleadoPreparacion?: PersonRef | null;
   detalles: OrderLine[];

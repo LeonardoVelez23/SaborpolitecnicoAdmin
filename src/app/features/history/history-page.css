@@ -1,0 +1,250 @@
+:host {
+  display: block;
+}
+
+.panel {
+  padding: 1rem;
+  border: 1px solid var(--sh-border);
+  border-radius: var(--sh-radius-md);
+  background: var(--sh-bg-secondary);
+}
+
+.filters-panel {
+  margin-bottom: 1rem;
+}
+
+.panel__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem 1rem;
+  margin-bottom: 0.75rem;
+}
+
+.panel__tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+h2 {
+  margin: 0;
+  font-size: 1rem;
+}
+
+.subtitle {
+  margin: 0.25rem 0 0;
+  font-size: 0.875rem;
+  color: var(--sh-text-secondary);
+}
+
+.filters-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+  gap: 0.75rem;
+}
+
+.filters-grid .field {
+  margin-bottom: 0;
+}
+
+.field--search {
+  grid-column: span 2;
+}
+
+@media (max-width: 720px) {
+  .field--search {
+    grid-column: span 1;
+  }
+}
+
+.summary-bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem 1.25rem;
+  margin-bottom: 1rem;
+  padding: 0.875rem 1rem;
+  border: 1px solid var(--sh-border);
+  border-radius: var(--sh-radius-md);
+  background: var(--sh-bg-secondary);
+}
+
+.summary-item {
+  display: flex;
+  flex-direction: column;
+  gap: 0.125rem;
+}
+
+.summary-item__label {
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: var(--sh-text-secondary);
+}
+
+.summary-item__value {
+  font-size: 1.0625rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.summary-item__value--money {
+  color: var(--sh-highlight-text);
+}
+
+.summary-item__value--danger {
+  color: var(--sh-danger);
+}
+
+.summary-item__value--warning {
+  color: var(--sh-warning);
+}
+
+.table-wrap {
+  overflow-x: auto;
+}
+
+table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.9375rem;
+}
+
+th,
+td {
+  padding: 0.625rem 0.5rem;
+  border-bottom: 1px solid var(--sh-border);
+  text-align: left;
+  vertical-align: middle;
+}
+
+th {
+  font-size: 0.8125rem;
+  font-weight: 600;
+  color: var(--sh-text-secondary);
+}
+
+.row--cancelled {
+  background: var(--sh-danger-muted);
+}
+
+.row--refunded:not(.row--cancelled) {
+  background: var(--sh-warning-muted);
+}
+
+.order-id {
+  display: block;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.name {
+  display: block;
+  font-weight: 500;
+}
+
+.meta {
+  display: block;
+  font-size: 0.8125rem;
+  color: var(--sh-text-secondary);
+}
+
+.date,
+.num {
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.num {
+  text-align: right;
+  font-weight: 600;
+}
+
+.amount--cancelled {
+  color: var(--sh-text-secondary);
+  text-decoration: line-through;
+}
+
+.badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  padding: 0.125rem 0.5rem;
+  border-radius: 999px;
+  font-size: 0.75rem;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.badge--activo,
+.badge--pay-pendiente {
+  background: var(--sh-info-muted);
+  color: var(--sh-info);
+}
+
+.badge--entregado,
+.badge--pay-aprobado {
+  background: var(--sh-success-muted);
+  color: var(--sh-success);
+}
+
+.badge--cancelado,
+.badge--pay-rechazado {
+  background: var(--sh-danger-muted);
+  color: var(--sh-danger);
+  border: 1px solid var(--sh-danger);
+}
+
+.badge--pay-reembolsado {
+  background: var(--sh-warning-muted);
+  color: var(--sh-warning);
+  border: 1px solid var(--sh-warning);
+}
+
+.badge--none {
+  background: var(--sh-bg-tertiary);
+  color: var(--sh-text-secondary);
+}
+
+.actions {
+  white-space: nowrap;
+  text-align: right;
+}
+
+.action-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 2.75rem;
+  min-width: 2.75rem;
+  padding: 0.5rem 0.625rem;
+}
+
+.pagination {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 0.75rem;
+  margin-top: 1rem;
+  padding-top: 0.75rem;
+  border-top: 1px solid var(--sh-border);
+}
+
+.pagination__info {
+  font-size: 0.875rem;
+  color: var(--sh-text-secondary);
+  font-variant-numeric: tabular-nums;
+}
+
+.empty-box {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.75rem;
+}
+
+.empty {
+  margin: 0.75rem 0 0;
+  color: var(--sh-text-secondary);
+}

@@ -1,14 +1,22 @@
 <div class="toolbar">
   <div class="segmented" role="group" aria-label="Pedidos a mostrar">
-    <button type="button" [attr.aria-pressed]="onlyToday()" (click)="onlyToday.set(true)">Hoy</button>
-    <button type="button" [attr.aria-pressed]="!onlyToday()" (click)="onlyToday.set(false)">Todos</button>
+    <button type="button" [attr.aria-pressed]="onlyToday()" (click)="onlyToday.set(true)">
+      Hoy
+    </button>
+    <button type="button" [attr.aria-pressed]="!onlyToday()" (click)="onlyToday.set(false)">
+      Todos
+    </button>
   </div>
   @if (updatedAgo()) {
     <span class="toolbar__updated">Actualizado {{ updatedAgo() }}</span>
   }
-  <button type="button" class="btn btn--ghost" [disabled]="loading()" (click)="load()">Actualizar</button>
+  <button type="button" class="btn btn--ghost" [disabled]="loading()" (click)="load()">
+    Actualizar
+  </button>
   @if (canCreate()) {
-    <button type="button" class="btn btn--primary toolbar__new" (click)="creating.set(true)">+ Nuevo pedido</button>
+    <button type="button" class="btn btn--primary toolbar__new" (click)="creating.set(true)">
+      + Nuevo pedido
+    </button>
   }
 </div>
 

@@ -1,0 +1,340 @@
+@if (loadError(); as message) {
+  <div class="banner banner--error" role="alert">
+    {{ message }}
+    <button type="button" class="link-button" (click)="load()">Reintentar</button>
+  </div>
+}
+
+@if (loading() && !loaded()) {
+  <p class="empty" role="status">Cargando perfil…</p>
+} @else if (loaded()) {
+  <div class="profile-grid">
+    <section class="panel" aria-labelledby="perfil-datos-titulo">
+      <div class="panel__head">
+        <div>
+          <h2 id="perfil-datos-titulo">Mis datos</h2>
+          <p class="subtitle">Información de tu cuenta del personal.</p>
+        </div>
+      </div>
+
+      <dl class="account-meta">
+        <div>
+          <dt>Cargo</dt>
+          <dd>{{ roleSummary().cargo }}</dd>
+        </div>
+        <div>
+          <dt>Rol</dt>
+          <dd>{{ roleSummary().rol }}</dd>
+        </div>
+        <div>
+          <dt>Alcance</dt>
+          <dd>{{ roleSummary().scope }}</dd>
+        </div>
+        @if (!canEditShift()) {
+          <div>
+            <dt>Turno</dt>
+            <dd>{{ profile()?.turno_trabajo || 'Sin turno asignado' }}</dd>
+          </div>
+        }
+      </dl>
+
+      @if (!canEditShift()) {
+        <p class="hint">El cargo y el turno solo los modifica un administrador.</p>
+      }
+
+      @if (saveError(); as message) {
+        <p class="banner banner--error" role="alert">{{ message }}</p>
+      }
+
+      <form novalidate (submit)="saveProfile($event)">
+        <div class="grid">
+          <div class="field">
+            <label for="p-nombres">Nombres</label>
+            <input
+              id="p-nombres"
+              type="text"
+              autocomplete="given-name"
+              maxlength="100"
+              [value]="draft().nombres"
+              [disabled]="saving()"
+              [attr.aria-invalid]="!!fieldErrors().nombres"
+              [attr.aria-describedby]="fieldErrors().nombres ? 'p-nombres-error' : null"
+              (input)="setProfileField('nombres', $any($event.target).value)"
+            />
+            @if (fieldErrors().nombres; as err) {
+              <p id="p-nombres-error" class="field__error" role="alert">{{ err }}</p>
+            }
+          </div>
+
+          <div class="field">
+            <label for="p-apellidos">Apellidos</label>
+            <input
+              id="p-apellidos"
+              type="text"
+              autocomplete="family-name"
+              maxlength="100"
+              [value]="draft().apellidos"
+              [disabled]="saving()"
+              [attr.aria-invalid]="!!fieldErrors().apellidos"
+              [attr.aria-describedby]="fieldErrors().apellidos ? 'p-apellidos-error' : null"
+              (input)="setProfileField('apellidos', $any($event.target).value)"
+            />
+            @if (fieldErrors().apellidos; as err) {
+              <p id="p-apellidos-error" class="field__error" role="alert">{{ err }}</p>
+            }
+          </div>
+        </div>
+
+        <div class="grid">
+          <div class="field">
+            <label for="p-identificacion">Identificación</label>
+            <input
+              id="p-identificacion"
+              type="text"
+              autocomplete="off"
+              maxlength="20"
+              [value]="draft().identificacion"
+              [disabled]="saving()"
+              [attr.aria-invalid]="!!fieldErrors().identificacion"
+              [attr.aria-describedby]="
+                fieldErrors().identificacion ? 'p-identificacion-error' : null
+              "
+              (input)="setProfileField('identificacion', $any($event.target).value)"
+            />
+            @if (fieldErrors().identificacion; as err) {
+              <p id="p-identificacion-error" class="field__error" role="alert">{{ err }}</p>
+            }
+          </div>
+
+          <div class="field">
+            <label for="p-telefono">Teléfono <span class="optional">(opcional)</span></label>
+            <input
+              id="p-telefono"
+              type="tel"
+              autocomplete="tel"
+              maxlength="20"
+              [value]="draft().telefono"
+              [disabled]="saving()"
+              [attr.aria-invalid]="!!fieldErrors().telefono"
+              [attr.aria-describedby]="fieldErrors().telefono ? 'p-telefono-error' : null"
+              (input)="setProfileField('telefono', $any($event.target).value)"
+            />
+            @if (fieldErrors().telefono; as err) {
+              <p id="p-telefono-error" class="field__error" role="alert">{{ err }}</p>
+            }
+          </div>
+        </div>
+
+        <div class="field">
+          <label for="p-correo">Correo electrónico</label>
+          <input
+            id="p-correo"
+            type="email"
+            autocomplete="email"
+            maxlength="150"
+            [value]="draft().correo_electronico"
+            [disabled]="saving()"
+            [attr.aria-invalid]="!!fieldErrors().correo_electronico"
+            [attr.aria-describedby]="fieldErrors().correo_electronico ? 'p-correo-error' : null"
+            (input)="setProfileField('correo_electronico', $any($event.target).value)"
+          />
+          @if (fieldErrors().correo_electronico; as err) {
+            <p id="p-correo-error" class="field__error" role="alert">{{ err }}</p>
+          }
+        </div>
+
+        @if (canEditShift()) {
+          <div class="field">
+            <label for="p-turno">Turno de trabajo <span class="optional">(opcional)</span></label>
+            <input
+              id="p-turno"
+              type="text"
+              list="p-turnos-lista"
+              autocomplete="off"
+              maxlength="50"
+              placeholder="Ej. Mañana, Tarde"
+              [value]="draft().turno_trabajo"
+              [disabled]="saving()"
+              [attr.aria-invalid]="!!fieldErrors().turno_trabajo"
+              [attr.aria-describedby]="fieldErrors().turno_trabajo ? 'p-turno-error' : null"
+              (input)="setProfileField('turno_trabajo', $any($event.target).value)"
+            />
+            <datalist id="p-turnos-lista">
+              @for (s of shiftSuggestions; track s) {
+                <option [value]="s"></option>
+              }
+            </datalist>
+            @if (fieldErrors().turno_trabajo; as err) {
+              <p id="p-turno-error" class="field__error" role="alert">{{ err }}</p>
+            }
+          </div>
+        }
+
+        <div class="form-actions">
+          <button
+            type="button"
+            class="btn btn--ghost"
+            [disabled]="saving()"
+            (click)="resetProfile()"
+          >
+            Descartar
+          </button>
+          <button
+            type="submit"
+            class="btn btn--primary"
+            [disabled]="saving()"
+            [attr.aria-busy]="saving()"
+          >
+            {{ saving() ? 'Guardando…' : 'Guardar cambios' }}
+          </button>
+        </div>
+      </form>
+    </section>
+
+    <section class="panel" aria-labelledby="perfil-clave-titulo">
+      <div class="panel__head">
+        <div>
+          <h2 id="perfil-clave-titulo">Cambiar contraseña</h2>
+          <p class="subtitle">
+            Por seguridad, cambiar tu contraseña requiere un código de 6 dígitos enviado a tu
+            correo.
+          </p>
+        </div>
+      </div>
+
+      @if (passwordError(); as message) {
+        <p class="banner banner--error" role="alert">{{ message }}</p>
+      }
+
+      @if (passwordInfo(); as message) {
+        <p class="banner banner--info" role="status">{{ message }}</p>
+      }
+
+      @if (passwordStep() === 'request') {
+        <p class="otp-email">
+          Enviaremos el código a <strong>{{ activeEmail() }}</strong>. El código vence en 15
+          minutos.
+        </p>
+        <button
+          type="button"
+          class="btn btn--primary"
+          [disabled]="passwordBusy()"
+          [attr.aria-busy]="passwordBusy()"
+          (click)="requestOtp()"
+        >
+          {{ passwordBusy() ? 'Enviando código…' : 'Enviar código a mi correo' }}
+        </button>
+      } @else {
+        <form novalidate (submit)="submitPasswordChange($event)">
+          <div class="field">
+            <label for="p-otp">Código de verificación (6 dígitos)</label>
+            <input
+              id="p-otp"
+              type="text"
+              inputmode="numeric"
+              autocomplete="one-time-code"
+              maxlength="6"
+              placeholder="123456"
+              [value]="passwordDraft().otp"
+              [disabled]="passwordBusy()"
+              [attr.aria-invalid]="!!passwordErrors().otp"
+              [attr.aria-describedby]="passwordErrors().otp ? 'p-otp-error' : null"
+              (input)="setPasswordField('otp', $any($event.target).value)"
+            />
+            @if (passwordErrors().otp; as err) {
+              <p id="p-otp-error" class="field__error" role="alert">{{ err }}</p>
+            }
+          </div>
+
+          <div class="field">
+            <label for="p-nueva-clave">Nueva contraseña</label>
+            <div class="password-input">
+              <input
+                id="p-nueva-clave"
+                [type]="showPassword() ? 'text' : 'password'"
+                autocomplete="new-password"
+                [value]="passwordDraft().contrasenia"
+                [disabled]="passwordBusy()"
+                [attr.aria-invalid]="!!passwordErrors().contrasenia"
+                [attr.aria-describedby]="
+                  passwordErrors().contrasenia
+                    ? 'p-clave-requisitos p-nueva-clave-error'
+                    : 'p-clave-requisitos'
+                "
+                (input)="setPasswordField('contrasenia', $any($event.target).value)"
+              />
+              <button
+                type="button"
+                class="btn btn--ghost password-input__toggle"
+                [attr.aria-pressed]="showPassword()"
+                (click)="togglePasswordVisibility()"
+              >
+                {{ showPassword() ? 'Ocultar' : 'Mostrar' }}
+              </button>
+            </div>
+            @if (passwordErrors().contrasenia; as err) {
+              <p id="p-nueva-clave-error" class="field__error" role="alert">{{ err }}</p>
+            }
+            <ul id="p-clave-requisitos" class="policy-list" aria-label="Requisitos de contraseña">
+              @for (req of requirements(); track req.id) {
+                <li class="policy-list__item" [class.policy-list__item--met]="req.met">
+                  <span class="policy-list__icon" aria-hidden="true">{{
+                    req.met ? '✓' : '○'
+                  }}</span>
+                  <span>{{ req.label }}</span>
+                  <span class="sr-only">{{ req.met ? ' — cumplido' : ' — pendiente' }}</span>
+                </li>
+              }
+            </ul>
+          </div>
+
+          <div class="field">
+            <label for="p-confirmar-clave">Confirmar nueva contraseña</label>
+            <input
+              id="p-confirmar-clave"
+              [type]="showPassword() ? 'text' : 'password'"
+              autocomplete="new-password"
+              [value]="passwordDraft().confirmar"
+              [disabled]="passwordBusy()"
+              [attr.aria-invalid]="!!passwordErrors().confirmar"
+              [attr.aria-describedby]="
+                passwordErrors().confirmar ? 'p-confirmar-clave-error' : null
+              "
+              (input)="setPasswordField('confirmar', $any($event.target).value)"
+            />
+            @if (passwordErrors().confirmar; as err) {
+              <p id="p-confirmar-clave-error" class="field__error" role="alert">{{ err }}</p>
+            }
+          </div>
+
+          <div class="form-actions">
+            <button
+              type="button"
+              class="btn btn--ghost"
+              [disabled]="passwordBusy()"
+              (click)="cancelPasswordFlow()"
+            >
+              Cancelar
+            </button>
+            <button
+              type="button"
+              class="link-button"
+              [disabled]="passwordBusy()"
+              (click)="requestOtp()"
+            >
+              Reenviar código
+            </button>
+            <button
+              type="submit"
+              class="btn btn--primary"
+              [disabled]="passwordBusy()"
+              [attr.aria-busy]="passwordBusy()"
+            >
+              {{ passwordBusy() ? 'Guardando…' : 'Actualizar contraseña' }}
+            </button>
+          </div>
+        </form>
+      }
+    </section>
+  </div>
+}

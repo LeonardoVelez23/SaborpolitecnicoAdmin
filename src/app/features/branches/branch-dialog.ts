@@ -46,6 +46,8 @@ export class BranchDialog {
   /** Solo para `superadmin` al crear una sucursal. */
   readonly needsRestaurant = input(false);
   readonly restaurants = input<RestaurantRef[]>([]);
+  /** Restaurante preseleccionado al crear (p. ej. acceso rápido desde Restaurantes). */
+  readonly defaultRestaurantId = input<number | undefined>(undefined);
   readonly closed = output<void>();
   readonly saved = output<ManagedBranch>();
 
@@ -127,8 +129,13 @@ export class BranchDialog {
         const draft = scheduleToDraft(b.horario);
         this.unrestrictedSchedule.set(draft.unrestricted);
         this.scheduleDays.set(draft.days);
-      } else if (this.needsRestaurant() && this.restaurants().length === 1) {
-        this.model.update((m) => ({ ...m, restaurante: String(this.restaurants()[0].id) }));
+      } else if (this.needsRestaurant()) {
+        const preset = this.defaultRestaurantId();
+        if (preset !== undefined) {
+          this.model.update((m) => ({ ...m, restaurante: String(preset) }));
+        } else if (this.restaurants().length === 1) {
+          this.model.update((m) => ({ ...m, restaurante: String(this.restaurants()[0].id) }));
+        }
       }
       this.dialog().nativeElement.showModal?.();
     });

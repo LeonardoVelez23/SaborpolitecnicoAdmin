@@ -6,7 +6,9 @@
   <header class="card__head">
     <h3 [id]="'pedido-' + order().id">#{{ order().id }}</h3>
     <span class="chip">{{ order().modalidad === 'presencial' ? 'Presencial' : 'En línea' }}</span>
-    <span class="card__time" [attr.title]="order().fecha + ' ' + order().hora">{{ elapsed() }}</span>
+    <span class="card__time" [attr.title]="order().fecha + ' ' + order().hora">{{
+      elapsed()
+    }}</span>
   </header>
 
   <p class="card__client">{{ clientName() }}</p>
@@ -32,7 +34,12 @@
         @if (responsible()) {
           {{ responsible() }}
         } @else if (canUpdate()) {
-          <button type="button" class="link-button" [disabled]="busy()" (click)="assignMe.emit('empleado_id')">
+          <button
+            type="button"
+            class="link-button"
+            [disabled]="busy()"
+            (click)="assignMe.emit('empleado_id')"
+          >
             Asignarme
           </button>
         } @else {
@@ -64,11 +71,15 @@
   @if (actions().length || canCharge() || canCancel()) {
     <div class="card__actions">
       @if (confirmingCancel()) {
-        <p class="card__confirm" role="alert">¿Cancelar el pedido #{{ order().id }}? Se devuelve el stock.</p>
+        <p class="card__confirm" role="alert">
+          ¿Cancelar el pedido #{{ order().id }}? Se devuelve el stock.
+        </p>
         <button type="button" class="btn btn--danger" [disabled]="busy()" (click)="confirmCancel()">
           Sí, cancelar
         </button>
-        <button type="button" class="btn btn--ghost" (click)="confirmingCancel.set(false)">No</button>
+        <button type="button" class="btn btn--ghost" (click)="confirmingCancel.set(false)">
+          No
+        </button>
       } @else {
         @for (action of actions(); track action.to; let first = $first) {
           <button
@@ -83,7 +94,9 @@
           </button>
         }
         @if (canCharge()) {
-          <button type="button" class="btn btn--ghost" [disabled]="busy()" (click)="charge.emit()">Cobrar</button>
+          <button type="button" class="btn btn--ghost" [disabled]="busy()" (click)="charge.emit()">
+            Cobrar
+          </button>
         }
         @if (canCancel()) {
           <button

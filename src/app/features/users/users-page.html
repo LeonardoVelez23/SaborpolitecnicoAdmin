@@ -1,0 +1,231 @@
+@if (!canManage()) {
+  <p class="banner banner--error" role="alert">No tienes permisos para administrar el personal.</p>
+} @else if (branch.unassigned()) {
+  <p class="banner banner--info" role="status">{{ branch.unassignedMessage }}</p>
+} @else {
+  @if (displayError(); as message) {
+    <div class="banner banner--error" role="alert">
+      {{ message }}
+      <button type="button" class="link-button" (click)="retry()">Reintentar</button>
+    </div>
+  }
+
+  <section class="panel filters-panel" aria-label="Filtros del personal">
+    <div class="panel__head">
+      <div>
+        <h2 id="usuarios-titulo" tabindex="-1">Personal del alcance</h2>
+        @if (loaded()) {
+          <p class="subtitle">
+            {{ filtered().length }} de {{ employees().length }}
+            {{ employees().length === 1 ? 'empleado' : 'empleados' }}
+          </p>
+        } @else {
+          <p class="subtitle">Crea, edita y administra el personal según tu alcance.</p>
+        }
+      </div>
+      <div class="panel__tools">
+        @if (hasActiveFilters()) {
+          <button type="button" class="btn btn--ghost" (click)="clearFilters()">
+            Limpiar filtros
+          </button>
+        }
+        <button
+          type="button"
+          class="btn btn--ghost"
+          [disabled]="loading()"
+          [attr.aria-busy]="loading()"
+          (click)="load()"
+        >
+          {{ loading() ? 'Actualizando…' : 'Actualizar' }}
+        </button>
+        <button
+          type="button"
+          class="btn btn--primary"
+          data-user-action="create"
+          (click)="openCreate($event.currentTarget)"
+        >
+          + Nuevo empleado
+        </button>
+      </div>
+    </div>
+
+    <div class="filters-grid">
+      <div class="field field--search">
+        <label for="usuarios-buscar">Buscar</label>
+        <input
+          id="usuarios-buscar"
+          type="search"
+          autocomplete="off"
+          placeholder="Nombre, identificación, correo o turno"
+          [value]="searchText()"
+          (input)="searchText.set($any($event.target).value)"
+        />
+      </div>
+
+      <div class="field">
+        <label for="usuarios-cargo">Cargo</label>
+        <select
+          id="usuarios-cargo"
+          [value]="cargoFilter()"
+          (change)="cargoFilter.set($any($event.target).value)"
+        >
+          @for (opt of cargoFilterOptions; track opt.value) {
+            <option [value]="opt.value">{{ opt.label }}</option>
+          }
+        </select>
+      </div>
+
+      @if (branch.canSelect()) {
+        <div class="field">
+          <label for="usuarios-sucursal">Sucursal</label>
+          <select
+            id="usuarios-sucursal"
+            [value]="branch.chosenBranch() ?? ''"
+            (change)="chooseBranch($any($event.target).value)"
+          >
+            <option value="">Todas las sucursales</option>
+            @for (b of branch.branches(); track b.id) {
+              <option [value]="b.id" [selected]="b.id === branch.chosenBranch()">
+                {{ b.restaurante?.nombre ? b.restaurante?.nombre + ' · ' : '' }}{{ b.nombre }}
+              </option>
+            }
+          </select>
+        </div>
+      }
+    </div>
+  </section>
+
+  @if (loading() && !loaded()) {
+    <p class="empty" role="status">Cargando personal…</p>
+  } @else if (loaded()) {
+    <section class="panel" aria-labelledby="usuarios-lista-titulo">
+      <h2 id="usuarios-lista-titulo" class="sr-only">Listado de empleados</h2>
+      @if (filtered().length) {
+        <div class="table-wrap">
+          <table>
+            <caption class="sr-only">
+              Personal registrado en tu alcance
+            </caption>
+            <thead>
+              <tr>
+                <th scope="col">Empleado</th>
+                <th scope="col">Identificación</th>
+                <th scope="col">Cargo y alcance</th>
+                <th scope="col">Turno</th>
+                @if (branch.canSelect()) {
+                  <th scope="col">Sucursal</th>
+                }
+                <th scope="col"><span class="sr-only">Acciones</span></th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (e of filtered(); track e.id) {
+                <tr [attr.aria-busy]="busyId() === e.id">
+                  <td>
+                    <span class="name">
+                      {{ formatEmployeeName(e) }}
+                      @if (user()?.id === e.id) {
+                        <span class="badge badge--self">Tú</span>
+                      }
+                    </span>
+                    <span class="meta">{{ e.correo_electronico }}</span>
+                    @if (e.telefono) {
+                      <span class="meta">{{ e.telefono }}</span>
+                    }
+                  </td>
+                  <td class="mono">{{ e.identificacion }}</td>
+                  <td>
+                    <span class="badge badge--cargo">{{ cargoLabel(e.cargo) }}</span>
+                    <span class="meta">Alcance: {{ scopeLabelForCargo(e.cargo) }}</span>
+                  </td>
+                  <td>{{ e.turno_trabajo || 'Sin turno' }}</td>
+                  @if (branch.canSelect()) {
+                    <td>{{ locationFor(e) }}</td>
+                  }
+                  <td class="actions">
+                    @if (confirmingId() === e.id) {
+                      <span class="confirm" role="alert">¿Eliminar?</span>
+                      <button
+                        type="button"
+                        class="link-button link-button--danger action-btn"
+                        [attr.aria-label]="'Confirmar eliminación de ' + formatEmployeeName(e)"
+                        (click)="deleteEmployee(e)"
+                      >
+                        Sí
+                      </button>
+                      <button
+                        type="button"
+                        class="link-button action-btn"
+                        [attr.aria-label]="'Cancelar eliminación de ' + formatEmployeeName(e)"
+                        (click)="confirmingId.set(undefined)"
+                      >
+                        No
+                      </button>
+                    } @else {
+                      @if (canEdit(e)) {
+                        <button
+                          type="button"
+                          class="link-button action-btn"
+                          [attr.data-user-action]="'edit-' + e.id"
+                          [attr.aria-label]="'Editar a ' + formatEmployeeName(e)"
+                          [disabled]="busyId() === e.id"
+                          (click)="openEdit(e, $event.currentTarget)"
+                        >
+                          Editar
+                        </button>
+                      }
+                      @if (canDelete(e)) {
+                        <button
+                          type="button"
+                          class="link-button link-button--danger action-btn"
+                          [attr.aria-label]="'Eliminar a ' + formatEmployeeName(e)"
+                          [disabled]="busyId() === e.id"
+                          (click)="confirmingId.set(e.id)"
+                        >
+                          Eliminar
+                        </button>
+                      }
+                    }
+                  </td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      } @else if (employees().length) {
+        <div class="empty-box">
+          <p class="empty">No hay empleados que coincidan con los filtros actuales.</p>
+          <button type="button" class="btn btn--ghost" (click)="clearFilters()">
+            Limpiar filtros
+          </button>
+        </div>
+      } @else {
+        <p class="empty">Aún no hay empleados registrados en tu alcance.</p>
+      }
+    </section>
+  }
+}
+
+@if (creating() && user(); as actor) {
+  <sh-employee-dialog
+    [actor]="actor"
+    [branches]="branch.branches()"
+    [restaurants]="restaurants()"
+    [defaultBranchId]="selectedBranchId()"
+    (saved)="onSaved($event)"
+    (closed)="onDialogClosed()"
+  />
+}
+
+@if (editing(); as target) {
+  @if (user(); as actor) {
+    <sh-employee-dialog
+      [employee]="target"
+      [actor]="actor"
+      [branches]="branch.branches()"
+      [restaurants]="restaurants()"
+      (saved)="onSaved($event)"
+      (closed)="onDialogClosed()"
+    />
+  }
+}

@@ -40,6 +40,12 @@ describe('guards', () => {
                 data: { roles: ['admin'] },
                 component: Blank,
               },
+              {
+                path: 'restaurantes',
+                canActivate: [roleGuard],
+                data: { roles: ['admin'], permission: 'restaurants.manage' },
+                component: Blank,
+              },
             ],
           },
         ]),
@@ -76,5 +82,24 @@ describe('guards', () => {
     const harness = await RouterTestingHarness.create();
     await harness.navigateByUrl('/login');
     expect(url()).toBe('/dashboard');
+  });
+
+  it('una ruta con data.permission solo permite usuarios con el permiso y alcance adecuados', async () => {
+    TestBed.inject(SessionStore).start(
+      fakeJwt(3600),
+      staffUser({ rol: 'admin', cargo: 'admin_restaurante', restaurante_id: 1, sucursal_id: null }),
+    );
+    const toast = vi.spyOn(TestBed.inject(ToastService), 'error');
+    const harness = await RouterTestingHarness.create();
+    await harness.navigateByUrl('/restaurantes');
+    expect(url()).toBe('/dashboard');
+    expect(toast).toHaveBeenCalled();
+
+    TestBed.inject(SessionStore).start(
+      fakeJwt(3600),
+      staffUser({ rol: 'admin', cargo: 'superadmin', restaurante_id: null, sucursal_id: null }),
+    );
+    await harness.navigateByUrl('/restaurantes');
+    expect(url()).toBe('/restaurantes');
   });
 });

@@ -53,6 +53,16 @@ export class SessionStore implements OnDestroy {
     this.scheduleExpiry(expiresAt);
   }
 
+  /** Actualiza los datos visibles del usuario autenticado (p. ej. tras editar el perfil). */
+  updateUser(changes: Partial<StaffUser>): void {
+    const current = this.userState();
+    if (!current) return;
+    const nextRole = changes.rol && isStaffRole(changes.rol) ? changes.rol : current.rol;
+    const updated: StaffUser = { ...current, ...changes, rol: nextRole };
+    storage()?.setItem(USER_KEY, JSON.stringify(updated));
+    this.userState.set(updated);
+  }
+
   /** Cierre voluntario ("Salir"). */
   end(): void {
     this.clear();

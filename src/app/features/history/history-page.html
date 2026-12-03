@@ -1,0 +1,320 @@
+@if (branch.unassigned()) {
+  <p class="banner banner--info" role="status">{{ branch.unassignedMessage }}</p>
+} @else {
+  @if (displayError(); as message) {
+    <div class="banner banner--error" role="alert">
+      {{ message }}
+      <button type="button" class="link-button" (click)="retry()">Reintentar</button>
+    </div>
+  }
+
+  <section class="panel filters-panel" aria-label="Filtros del historial">
+    <div class="panel__head">
+      <div>
+        <h2>Filtros</h2>
+        <p class="subtitle">Consulta pedidos y pagos anteriores de tu alcance.</p>
+      </div>
+      <div class="panel__tools">
+        @if (activeFilters()) {
+          <button type="button" class="btn btn--ghost" (click)="clearFilters()">
+            Limpiar filtros
+          </button>
+        }
+        <button
+          type="button"
+          class="btn btn--ghost"
+          [disabled]="loading()"
+          [attr.aria-busy]="loading()"
+          (click)="load()"
+        >
+          {{ loading() ? 'Actualizando…' : 'Actualizar' }}
+        </button>
+      </div>
+    </div>
+
+    <div class="filters-grid">
+      <div class="field field--search">
+        <label for="historial-texto">Buscar</label>
+        <input
+          id="historial-texto"
+          type="search"
+          autocomplete="off"
+          placeholder="#pedido, cliente, mesa o referencia"
+          [value]="searchText()"
+          (input)="setSearchText($any($event.target).value)"
+        />
+      </div>
+
+      <div class="field">
+        <label for="historial-desde">Desde</label>
+        <input
+          id="historial-desde"
+          type="date"
+          [value]="fromDate()"
+          [attr.aria-invalid]="!!dateError()"
+          (input)="setFromDate($any($event.target).value)"
+        />
+      </div>
+
+      <div class="field">
+        <label for="historial-hasta">Hasta</label>
+        <input
+          id="historial-hasta"
+          type="date"
+          [value]="toDate()"
+          [attr.aria-invalid]="!!dateError()"
+          (input)="setToDate($any($event.target).value)"
+        />
+      </div>
+
+      <div class="field">
+        <label for="historial-estado">Estado</label>
+        <select
+          id="historial-estado"
+          [value]="statusFilter()"
+          (change)="setStatus($any($event.target).value)"
+        >
+          @for (opt of statusOptions; track opt.value) {
+            <option [value]="opt.value">{{ opt.label }}</option>
+          }
+        </select>
+      </div>
+
+      @if (canViewPayments()) {
+        <div class="field">
+          <label for="historial-metodo">Método de pago</label>
+          <select
+            id="historial-metodo"
+            [value]="methodFilter()"
+            (change)="setMethod($any($event.target).value)"
+          >
+            @for (opt of methodOptions; track opt.value) {
+              <option [value]="opt.value">{{ opt.label }}</option>
+            }
+          </select>
+        </div>
+      }
+
+      @if (branch.canSelect()) {
+        <div class="field">
+          <label for="historial-sucursal">Sucursal</label>
+          <select
+            id="historial-sucursal"
+            [value]="branch.chosenBranch() ?? ''"
+            (change)="chooseBranch($any($event.target).value)"
+          >
+            <option value="">Todas las sucursales</option>
+            @for (b of branch.branches(); track b.id) {
+              <option [value]="b.id" [selected]="b.id === branch.chosenBranch()">
+                {{ b.restaurante?.nombre ? b.restaurante?.nombre + ' · ' : '' }}{{ b.nombre }}
+              </option>
+            }
+          </select>
+        </div>
+      }
+    </div>
+
+    @if (dateError(); as err) {
+      <p class="field__error" role="alert">{{ err }}</p>
+    }
+  </section>
+
+  @if (loading() && !loaded()) {
+    <p class="empty" role="status">Cargando historial…</p>
+  } @else if (loaded()) {
+    <section class="summary-bar" role="status" aria-live="polite" aria-label="Totales del filtro">
+      <div class="summary-item">
+        <span class="summary-item__label">Pedidos filtrados</span>
+        <strong class="summary-item__value">{{ summary().count }}</strong>
+      </div>
+      <div class="summary-item">
+        <span class="summary-item__label">Total pedidos vigentes</span>
+        <strong class="summary-item__value">{{ formatMoney(summary().ordersTotal) }}</strong>
+      </div>
+      @if (canViewPayments()) {
+        <div class="summary-item summary-item--highlight">
+          <span class="summary-item__label">Ingresos aprobados</span>
+          <strong class="summary-item__value summary-item__value--money">
+            {{ formatMoney(summary().approvedRevenue) }}
+          </strong>
+        </div>
+      }
+      @if (summary().cancelledCount > 0) {
+        <div class="summary-item">
+          <span class="summary-item__label">Cancelados</span>
+          <strong class="summary-item__value summary-item__value--danger">
+            {{ summary().cancelledCount }}
+          </strong>
+        </div>
+      }
+      @if (canViewPayments() && summary().refundedCount > 0) {
+        <div class="summary-item">
+          <span class="summary-item__label">Reembolsados</span>
+          <strong class="summary-item__value summary-item__value--warning">
+            {{ summary().refundedCount }} ({{ formatMoney(summary().refundedTotal) }})
+          </strong>
+        </div>
+      }
+    </section>
+
+    <section class="panel" aria-labelledby="historial-lista-titulo">
+      <div class="panel__head">
+        <h2 id="historial-lista-titulo">Pedidos y pagos</h2>
+        @if (pageSlice().totalItems > 0) {
+          <p class="subtitle">
+            Mostrando {{ pageSlice().start }}–{{ pageSlice().end }} de {{ pageSlice().totalItems }}
+          </p>
+        }
+      </div>
+
+      @if (pageSlice().items.length) {
+        <div class="table-wrap">
+          <table>
+            <caption class="sr-only">
+              Historial de pedidos y pagos
+            </caption>
+            <thead>
+              <tr>
+                <th scope="col">Pedido</th>
+                <th scope="col">Fecha y hora</th>
+                <th scope="col">Cliente</th>
+                <th scope="col">Estado</th>
+                @if (canViewPayments()) {
+                  <th scope="col">Pago</th>
+                }
+                <th scope="col" class="num">Total</th>
+                <th scope="col"><span class="sr-only">Detalle</span></th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (entry of pageSlice().items; track entry.order.id) {
+                <tr
+                  [class.row--cancelled]="entry.order.estado === 'cancelado'"
+                  [class.row--refunded]="
+                    canViewPayments() && entry.payment?.estado === 'reembolsado'
+                  "
+                >
+                  <td>
+                    <span class="order-id">#{{ entry.order.id }}</span>
+                    <span class="meta">
+                      {{ entry.order.modalidad === 'presencial' ? 'Presencial' : 'En línea' }}
+                      @if (entry.order.mesa; as mesa) {
+                        · {{ mesa.nombre }}
+                      }
+                    </span>
+                  </td>
+                  <td class="date">
+                    <span>{{ entry.order.fecha }}</span>
+                    <span class="meta">{{ entry.order.hora.slice(0, 5) }}</span>
+                  </td>
+                  <td>
+                    <span class="name">{{ formatHistoryClient(entry.order) }}</span>
+                    <span class="meta">
+                      {{ entry.order.detalles.length }}
+                      {{ entry.order.detalles.length === 1 ? 'producto' : 'productos' }}
+                    </span>
+                  </td>
+                  <td>
+                    <span
+                      [class]="
+                        'badge badge--' +
+                        (entry.order.estado === 'cancelado'
+                          ? 'cancelado'
+                          : entry.order.estado === 'entregado'
+                            ? 'entregado'
+                            : 'activo')
+                      "
+                    >
+                      @if (entry.order.estado === 'cancelado') {
+                        <span aria-hidden="true">✕</span>
+                      }
+                      {{ statusLabels[entry.order.estado] }}
+                    </span>
+                  </td>
+                  @if (canViewPayments()) {
+                    <td>
+                      @if (entry.payment; as pay) {
+                        <span [class]="'badge badge--pay-' + pay.estado">
+                          @if (pay.estado === 'reembolsado') {
+                            <span aria-hidden="true">↩</span>
+                          }
+                          {{ paymentLabels[pay.estado] }}
+                        </span>
+                        <span class="meta">
+                          {{ methodLabels[pay.metodo_pago] }}
+                          @if (pay.numero_referencia) {
+                            · {{ pay.numero_referencia }}
+                          }
+                        </span>
+                      } @else {
+                        <span class="badge badge--none">{{ paymentLabels.none }}</span>
+                      }
+                    </td>
+                  }
+                  <td class="num" [class.amount--cancelled]="entry.order.estado === 'cancelado'">
+                    {{ formatMoney(entry.order.valor_total) }}
+                  </td>
+                  <td class="actions">
+                    <button
+                      type="button"
+                      class="link-button action-btn"
+                      [attr.data-order-detail]="entry.order.id"
+                      [attr.aria-label]="'Ver detalle del pedido #' + entry.order.id"
+                      (click)="openDetail(entry, $event.currentTarget)"
+                    >
+                      Ver detalle
+                    </button>
+                  </td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+
+        @if (pageSlice().totalPages > 1) {
+          <nav class="pagination" aria-label="Paginación del historial">
+            <button
+              type="button"
+              class="btn btn--ghost"
+              [disabled]="pageSlice().page <= 1"
+              (click)="previousPage()"
+            >
+              Anterior
+            </button>
+            <span class="pagination__info">
+              Página {{ pageSlice().page }} de {{ pageSlice().totalPages }}
+            </span>
+            <button
+              type="button"
+              class="btn btn--ghost"
+              [disabled]="pageSlice().page >= pageSlice().totalPages"
+              (click)="nextPage()"
+            >
+              Siguiente
+            </button>
+          </nav>
+        }
+      } @else if (entries().length) {
+        <div class="empty-box">
+          <p class="empty">No hay pedidos que coincidan con los filtros actuales.</p>
+          @if (activeFilters()) {
+            <button type="button" class="btn btn--ghost" (click)="clearFilters()">
+              Limpiar filtros
+            </button>
+          }
+        </div>
+      } @else {
+        <p class="empty">Aún no hay pedidos registrados en tu alcance.</p>
+      }
+    </section>
+  }
+
+  @if (selectedEntry(); as entry) {
+    <sh-order-detail-dialog
+      [order]="entry.order"
+      [payment]="entry.payment"
+      [canViewPayments]="canViewPayments()"
+      (closed)="onDetailClosed()"
+    />
+  }
+}

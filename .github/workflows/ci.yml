@@ -1,0 +1,38 @@
+name: CI
+
+# Pruebas en cada push a develop y en cada PR a develop o main. El check
+# "CI / pruebas" es obligatorio para fusionar en main (protección de rama).
+
+on:
+  push:
+    branches: [develop]
+  pull_request:
+    branches: [develop, main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  pruebas:
+    name: pruebas
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Instalar dependencias
+        run: npm ci
+
+      - name: Tests
+        run: npm test -- --watch=false
+
+      - name: Compilar
+        run: npm run build

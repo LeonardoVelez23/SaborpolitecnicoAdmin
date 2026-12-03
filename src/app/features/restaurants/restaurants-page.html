@@ -1,0 +1,272 @@
+@if (!canManage()) {
+  <p class="banner banner--error" role="alert">
+    No tienes permisos para administrar restaurantes de la plataforma.
+  </p>
+} @else {
+  @if (error(); as message) {
+    <div class="banner banner--error" role="alert">
+      {{ message }}
+      <button type="button" class="link-button" (click)="load()">Reintentar</button>
+    </div>
+  }
+
+  <section class="panel filters-panel" aria-label="Filtros de restaurantes">
+    <div class="panel__head">
+      <div>
+        <h2 id="restaurantes-titulo" tabindex="-1">Restaurantes de la plataforma</h2>
+        @if (loaded()) {
+          <p class="subtitle">
+            {{ filtered().length }} de {{ restaurants().length }}
+            {{ restaurants().length === 1 ? 'restaurante' : 'restaurantes' }} · {{ activeCount() }}
+            {{ activeCount() === 1 ? 'activo' : 'activos' }} · {{ suspendedCount() }}
+            {{ suspendedCount() === 1 ? 'suspendido' : 'suspendidos' }}
+          </p>
+        } @else {
+          <p class="subtitle">
+            Da de alta restaurantes, gestiona su estado y crea su primera sucursal y administrador.
+          </p>
+        }
+      </div>
+      <div class="panel__tools">
+        @if (hasActiveFilters()) {
+          <button type="button" class="btn btn--ghost" (click)="clearFilters()">
+            Limpiar filtros
+          </button>
+        }
+        <button
+          type="button"
+          class="btn btn--ghost"
+          [disabled]="loading()"
+          [attr.aria-busy]="loading()"
+          (click)="load()"
+        >
+          {{ loading() ? 'Actualizando…' : 'Actualizar' }}
+        </button>
+        <button
+          type="button"
+          class="btn btn--primary"
+          data-restaurant-action="create"
+          (click)="openCreate($event.currentTarget)"
+        >
+          + Nuevo restaurante
+        </button>
+      </div>
+    </div>
+
+    <div class="filters-grid">
+      <div class="field">
+        <label for="restaurantes-buscar">Buscar</label>
+        <input
+          id="restaurantes-buscar"
+          type="search"
+          autocomplete="off"
+          placeholder="Nombre, RUC, correo o teléfono"
+          [value]="searchText()"
+          (input)="searchText.set($any($event.target).value)"
+        />
+      </div>
+
+      <div class="field">
+        <label for="restaurantes-estado">Estado</label>
+        <select
+          id="restaurantes-estado"
+          [value]="statusFilter()"
+          (change)="statusFilter.set($any($event.target).value)"
+        >
+          @for (opt of statusFilters; track opt.value) {
+            <option [value]="opt.value">{{ opt.label }}</option>
+          }
+        </select>
+      </div>
+    </div>
+  </section>
+
+  @if (loading() && !loaded()) {
+    <p class="empty" role="status">Cargando restaurantes…</p>
+  } @else if (loaded()) {
+    <section class="panel" aria-labelledby="restaurantes-lista-titulo">
+      <h2 id="restaurantes-lista-titulo" class="sr-only">Listado de restaurantes</h2>
+      @if (filtered().length) {
+        <div class="table-wrap">
+          <table>
+            <caption class="sr-only">
+              Restaurantes registrados en la plataforma
+            </caption>
+            <thead>
+              <tr>
+                <th scope="col">Restaurante</th>
+                <th scope="col">Estado</th>
+                <th scope="col">Sucursales</th>
+                <th scope="col"><span class="sr-only">Acciones</span></th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (r of filtered(); track r.id) {
+                @let summary = branchSummaryFor(r.id);
+                <tr>
+                  <td>
+                    <span class="name">{{ r.nombre }}</span>
+                    @if (r.ruc) {
+                      <span class="meta mono">RUC {{ r.ruc }}</span>
+                    }
+                    @if (r.correo_electronico || r.telefono) {
+                      <span class="meta">
+                        {{ r.correo_electronico || '' }}
+                        @if (r.correo_electronico && r.telefono) {
+                          ·
+                        }
+                        {{ r.telefono || '' }}
+                      </span>
+                    }
+                  </td>
+                  <td>
+                    <span
+                      [class]="r.estado === 'activo' ? 'badge badge--on' : 'badge badge--danger'"
+                    >
+                      {{ statusLabels[r.estado] }}
+                    </span>
+                    @if (r.estado === 'suspendido') {
+                      @if (r.motivo_suspension) {
+                        <span class="meta">Motivo: {{ r.motivo_suspension }}</span>
+                      }
+                      @if (formatDate(r.suspendido_en); as when) {
+                        <span class="meta">Suspendido el {{ when }}</span>
+                      }
+                    }
+                  </td>
+                  <td class="mono">
+                    <span>{{ formatBranchCount(summary) }}</span>
+                    @if (summary.total > 0 && summary.active < summary.total) {
+                      <span class="meta">
+                        {{ summary.active }} {{ summary.active === 1 ? 'activa' : 'activas' }}
+                      </span>
+                    }
+                  </td>
+                  <td class="actions">
+                    <button
+                      type="button"
+                      class="link-button action-btn"
+                      [attr.data-restaurant-action]="'branch-' + r.id"
+                      [attr.aria-label]="'Agregar sucursal en ' + r.nombre"
+                      (click)="openAddBranch(r, $event.currentTarget)"
+                    >
+                      Agregar sucursal
+                    </button>
+                    <button
+                      type="button"
+                      class="link-button action-btn"
+                      [attr.data-restaurant-action]="'admin-' + r.id"
+                      [attr.aria-label]="'Crear administrador para ' + r.nombre"
+                      (click)="openCreateAdmin(r, $event.currentTarget)"
+                    >
+                      Crear administrador
+                    </button>
+                    <button
+                      type="button"
+                      class="link-button action-btn"
+                      [attr.data-restaurant-action]="'edit-' + r.id"
+                      [attr.aria-label]="'Editar ' + r.nombre"
+                      (click)="openEdit(r, $event.currentTarget)"
+                    >
+                      Editar
+                    </button>
+                    @if (r.estado === 'suspendido') {
+                      <button
+                        type="button"
+                        class="link-button action-btn"
+                        [attr.data-restaurant-action]="'reason-' + r.id"
+                        [attr.aria-label]="'Editar motivo de suspensión de ' + r.nombre"
+                        (click)="openEditReason(r, $event.currentTarget)"
+                      >
+                        Editar motivo
+                      </button>
+                    }
+                    <button
+                      type="button"
+                      [class]="
+                        r.estado === 'activo'
+                          ? 'link-button link-button--danger action-btn'
+                          : 'link-button action-btn'
+                      "
+                      [attr.data-restaurant-action]="'status-' + r.id"
+                      [attr.aria-label]="
+                        (r.estado === 'activo' ? 'Suspender ' : 'Reactivar ') + r.nombre
+                      "
+                      (click)="openStatusDialog(r, $event.currentTarget)"
+                    >
+                      {{ r.estado === 'activo' ? 'Suspender' : 'Reactivar' }}
+                    </button>
+                  </td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      } @else if (restaurants().length) {
+        <div class="empty-box">
+          <p class="empty">No hay restaurantes que coincidan con los filtros actuales.</p>
+          <button type="button" class="btn btn--ghost" (click)="clearFilters()">
+            Limpiar filtros
+          </button>
+        </div>
+      } @else {
+        <p class="empty">Aún no hay restaurantes registrados en la plataforma.</p>
+      }
+    </section>
+  }
+}
+
+@if (creating()) {
+  <sh-restaurant-dialog (saved)="onRestaurantSaved($event)" (closed)="onDialogClosed()" />
+}
+
+@if (editing(); as target) {
+  <sh-restaurant-dialog
+    [restaurant]="target"
+    (saved)="onRestaurantSaved($event)"
+    (closed)="onDialogClosed()"
+  />
+}
+
+@if (togglingStatus(); as target) {
+  <sh-restaurant-status-dialog
+    [restaurant]="target"
+    [branchCount]="branchSummaryFor(target.id).total"
+    (saved)="onStatusUpdated($event)"
+    (closed)="onDialogClosed()"
+  />
+}
+
+@if (editingReason(); as target) {
+  <sh-restaurant-status-dialog
+    [restaurant]="target"
+    [editReason]="true"
+    (saved)="onReasonUpdated($event)"
+    (closed)="onDialogClosed()"
+  />
+}
+
+@if (addingBranchFor(); as target) {
+  <sh-branch-dialog
+    [fullEdit]="true"
+    [needsRestaurant]="true"
+    [restaurants]="restaurants()"
+    [defaultRestaurantId]="target.id"
+    (saved)="onBranchCreated(target, $event)"
+    (closed)="onDialogClosed()"
+  />
+}
+
+@if (creatingAdminFor(); as target) {
+  @if (user(); as actor) {
+    <sh-employee-dialog
+      [actor]="actor"
+      [branches]="branches()"
+      [restaurants]="restaurants()"
+      [defaultCargo]="adminRestauranteCargo"
+      [defaultRestaurantId]="target.id"
+      (saved)="onAdminCreated(target, $event)"
+      (closed)="onDialogClosed()"
+    />
+  }
+}
