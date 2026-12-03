@@ -55,8 +55,12 @@ src/app/
 | A5 | Dashboard e historial de ventas | Pendiente |
 | A6 | Usuarios (empleados; clientes afiliados con búsqueda exacta, afiliación presencial y bloqueo) y Mi perfil | Pendiente |
 | A7 | Restaurantes y sucursales (superadmin y admin de restaurante) | Pendiente |
-| A8 | Publicación en Netlify y dominio en `CORS_ORIGIN` | Pendiente |
+| A8 | Publicación en Firebase Hosting y dominio en `CORS_ORIGIN` | Hecho (03-12-2026) |
 
-## Publicación (Netlify)
+## Publicación (Firebase Hosting)
 
-`netlify.toml` compila con `npm run build`, publica `dist/saborhub-admin/browser` y redirige todas las rutas a `index.html` (SPA).
+Publicado en https://saborhub-74a63.web.app (proyecto Firebase `saborhub-74a63`). `firebase.json` publica `dist/saborhub-admin/browser`, redirige todas las rutas a `index.html` (SPA) y agrega cabeceras de seguridad y caché.
+
+- A mano: `npm run build` y luego `firebase deploy --only hosting`.
+- Automático: el job `hosting` de `release.yml` publica al pasar a `main`, si existe el secreto `FIREBASE_SERVICE_ACCOUNT` (se crea con `firebase init hosting:github`); sin él, se salta.
+- El dominio debe estar en `CORS_ORIGIN` del backend en Railway.
