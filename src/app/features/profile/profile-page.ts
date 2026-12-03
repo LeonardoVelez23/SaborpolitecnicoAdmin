@@ -4,6 +4,7 @@ import { passwordRequirements } from '../../core/auth/password-policy';
 import { can, roleOfCargo } from '../../core/auth/roles';
 import { SessionStore } from '../../core/auth/session-store';
 import { ToastService } from '../../core/ui/toast.service';
+import { PasswordInput } from '../../shared/password-input/password-input';
 import { Employee } from '../users/users-api';
 import { SHIFT_SUGGESTIONS } from '../users/users-rules';
 import { ProfileApi } from './profile-api';
@@ -41,6 +42,7 @@ const EMPTY_PASSWORD: PasswordChangeDraft = {
 /** Perfil del personal: consultar y editar datos permitidos y cambiar contraseña con OTP (RF-06). */
 @Component({
   selector: 'sh-profile-page',
+  imports: [PasswordInput],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './profile-page.html',
   styleUrl: './profile-page.css',
@@ -70,7 +72,6 @@ export class ProfilePage {
   protected readonly passwordError = signal<string | undefined>(undefined);
   protected readonly passwordInfo = signal<string | undefined>(undefined);
   protected readonly passwordBusy = signal(false);
-  protected readonly showPassword = signal(false);
 
   protected readonly shiftSuggestions = SHIFT_SUGGESTIONS;
 
@@ -185,10 +186,6 @@ export class ProfilePage {
     }
   }
 
-  protected togglePasswordVisibility(): void {
-    this.showPassword.update((v) => !v);
-  }
-
   protected async requestOtp(): Promise<void> {
     const email = this.activeEmail().trim();
     if (!email) {
@@ -228,7 +225,6 @@ export class ProfilePage {
       this.passwordErrors.set({});
       this.passwordInfo.set(undefined);
       this.passwordStep.set('request');
-      this.showPassword.set(false);
       this.toast.success('Contraseña actualizada.');
     } catch (e) {
       this.passwordError.set(errorMessage(e));
@@ -243,6 +239,5 @@ export class ProfilePage {
     this.passwordErrors.set({});
     this.passwordError.set(undefined);
     this.passwordInfo.set(undefined);
-    this.showPassword.set(false);
   }
 }

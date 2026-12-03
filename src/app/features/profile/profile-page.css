@@ -90,20 +90,6 @@ h2 {
   color: var(--sh-text-primary);
 }
 
-.password-input {
-  display: flex;
-  gap: 0.5rem;
-  align-items: stretch;
-}
-
-.password-input input {
-  flex: 1;
-}
-
-.password-input__toggle {
-  white-space: nowrap;
-}
-
 .policy-list {
   display: grid;
   gap: 0.25rem;

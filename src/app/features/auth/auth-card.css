@@ -50,16 +50,6 @@ h1 {
   text-align: center;
 }
 
-.field__password {
-  display: flex;
-  gap: 0.5rem;
-  align-items: center;
-}
-
-.field__password input {
-  flex: 1;
-}
-
 .policy {
   margin: 0 0 1rem;
   padding-left: 1.1rem;

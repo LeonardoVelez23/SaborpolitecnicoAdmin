@@ -9,6 +9,7 @@ import {
   submit,
   validate,
 } from '@angular/forms/signals';
+import { PasswordInput } from '../../shared/password-input/password-input';
 import { Router, RouterLink } from '@angular/router';
 import { errorMessage } from '../../core/api/api';
 import { AuthApi } from '../../core/auth/auth-api';
@@ -18,7 +19,7 @@ import { ToastService } from '../../core/ui/toast.service';
 /** Recuperar contraseña con el código OTP del correo (RF-05). */
 @Component({
   selector: 'sh-recover-password',
-  imports: [FormField, RouterLink],
+  imports: [FormField, PasswordInput, RouterLink],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './recover-password.html',
   styleUrl: './auth-card.css',
