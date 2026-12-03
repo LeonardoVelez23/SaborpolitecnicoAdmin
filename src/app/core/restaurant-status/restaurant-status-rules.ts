@@ -13,6 +13,9 @@ export interface MyRestaurantStatus {
   estado: 'activo' | 'suspendido';
   motivo_suspension: string | null;
   suspendido_en: string | null;
+  membresia_vence_en?: string | null;
+  membresia_estado?: 'sin_fecha' | 'al_dia' | 'por_vencer' | 'vencida';
+  membresia_dias_restantes?: number | null;
 }
 
 /** Solo se consulta para personal con restaurante; el superadmin no tiene uno (RN-21). */
@@ -50,4 +53,38 @@ export function formatSuspensionDate(iso: string | null | undefined): string {
   const date = new Date(iso);
   if (Number.isNaN(date.getTime())) return '';
   return new Intl.DateTimeFormat('es-EC', { dateStyle: 'long', timeStyle: 'short' }).format(date);
+}
+
+/** Solo los cargos admin (restaurante o sucursal) ven el aviso de membresía; el resto del personal no. */
+export function canSeeMembershipNotice(
+  user: Pick<StaffUser, 'rol' | 'cargo'> | undefined,
+): boolean {
+  if (!user || user.rol !== 'admin') return false;
+  return user.cargo?.trim().toLowerCase() !== CARGO_SUPERADMIN;
+}
+
+/**
+ * Aviso informativo de membresía por vencer o vencida; `undefined` si no aplica.
+ * La suspensión tiene prioridad (su propio aviso).
+ */
+export function membershipNotice(
+  status: MyRestaurantStatus | undefined,
+  user: Pick<StaffUser, 'rol' | 'cargo'> | undefined,
+): string | undefined {
+  if (!status || isSuspended(status) || !canSeeMembershipNotice(user)) return undefined;
+  const state = status.membresia_estado;
+  if (state !== 'por_vencer' && state !== 'vencida') return undefined;
+  const when = formatIsoDate(status.membresia_vence_en);
+  if (!when) return undefined;
+  return state === 'por_vencer'
+    ? `La membresía de tu restaurante vence el ${when}. Contacta a la plataforma para renovarla.`
+    : `La membresía de tu restaurante venció el ${when}. Contacta a la plataforma para renovarla.`;
+}
+
+/** 'YYYY-MM-DD' legible, sin conversión de zona horaria. */
+function formatIsoDate(iso: string | null | undefined): string {
+  const match = iso ? /^(\d{4})-(\d{2})-(\d{2})$/.exec(iso) : null;
+  if (!match) return '';
+  const date = new Date(Date.UTC(Number(match[1]), Number(match[2]) - 1, Number(match[3])));
+  return new Intl.DateTimeFormat('es-EC', { dateStyle: 'long', timeZone: 'UTC' }).format(date);
 }

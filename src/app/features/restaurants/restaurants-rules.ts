@@ -1,5 +1,6 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { errorMessage } from '../../core/api/api';
+import { matchesMembershipFilter, MembershipFilter, sortByMembership } from './membership-rules';
 import {
   Restaurant,
   RestaurantCreateInput,
@@ -31,6 +32,7 @@ export const RESTAURANT_STATUS_FILTERS: readonly {
 export interface RestaurantFilters {
   readonly text: string;
   readonly status: RestaurantStatusFilter;
+  readonly membership?: MembershipFilter;
 }
 
 export interface BranchCountSummary {
@@ -56,12 +58,9 @@ export interface MappedRestaurantServerError {
 const RUC_PATTERN = /^\d{13}$/;
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
-/** Orden alfabético en español, con desempate estable por id. */
+/** Vencidas, por vencer y el resto por nombre (ver `sortByMembership`). */
 export function sortRestaurants(list: readonly Restaurant[]): Restaurant[] {
-  return [...list].sort((a, b) => {
-    const cmp = a.nombre.localeCompare(b.nombre, 'es');
-    return cmp !== 0 ? cmp : a.id - b.id;
-  });
+  return sortByMembership(list);
 }
 
 /** Filtra restaurantes por estado y búsqueda de texto (nombre, RUC, correo o teléfono). */
@@ -72,6 +71,7 @@ export function filterRestaurants(
   const needle = normalize(filters.text);
   return list.filter((r) => {
     if (filters.status !== 'todos' && r.estado !== filters.status) return false;
+    if (filters.membership && !matchesMembershipFilter(r, filters.membership)) return false;
     if (!needle) return true;
     const haystack = normalize(
       [

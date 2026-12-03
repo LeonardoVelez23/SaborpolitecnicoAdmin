@@ -2,6 +2,7 @@ import { staffUser } from '../auth/testing';
 import {
   formatSuspensionDate,
   isSuspended,
+  membershipNotice,
   MAX_SUSPENSION_REASON,
   normalizeSuspensionReason,
   shouldCheckRestaurantStatus,
@@ -43,5 +44,51 @@ describe('restaurant-status-rules', () => {
     expect(formatSuspensionDate('2026-12-01T15:30:00Z')).toContain('2026');
     expect(formatSuspensionDate(null)).toBe('');
     expect(formatSuspensionDate('no es fecha')).toBe('');
+  });
+});
+
+describe('membershipNotice', () => {
+  const base = {
+    id: 1,
+    nombre: 'Sabor',
+    estado: 'activo' as const,
+    motivo_suspension: null,
+    suspendido_en: null,
+    membresia_vence_en: '2026-12-10',
+  };
+  const admin = { rol: 'admin' as const, cargo: 'admin_restaurante' };
+
+  it('avisa por vencer y vencida solo a admins', () => {
+    expect(membershipNotice({ ...base, membresia_estado: 'por_vencer' }, admin)).toContain(
+      'vence el',
+    );
+    expect(membershipNotice({ ...base, membresia_estado: 'vencida' }, admin)).toContain(
+      'venció el',
+    );
+    expect(
+      membershipNotice({ ...base, membresia_estado: 'vencida' }, { rol: 'admin', cargo: 'admin' }),
+    ).toBeDefined();
+    expect(
+      membershipNotice(
+        { ...base, membresia_estado: 'vencida' },
+        { rol: 'cajero', cargo: 'cajero' },
+      ),
+    ).toBeUndefined();
+    expect(
+      membershipNotice(
+        { ...base, membresia_estado: 'vencida' },
+        { rol: 'mesero', cargo: 'mesero' },
+      ),
+    ).toBeUndefined();
+  });
+
+  it('no avisa al día, sin fecha ni suspendido', () => {
+    expect(membershipNotice({ ...base, membresia_estado: 'al_dia' }, admin)).toBeUndefined();
+    expect(
+      membershipNotice({ ...base, membresia_estado: 'sin_fecha', membresia_vence_en: null }, admin),
+    ).toBeUndefined();
+    expect(
+      membershipNotice({ ...base, estado: 'suspendido', membresia_estado: 'vencida' }, admin),
+    ).toBeUndefined();
   });
 });

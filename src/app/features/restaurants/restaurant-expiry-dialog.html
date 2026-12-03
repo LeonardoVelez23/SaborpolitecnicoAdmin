@@ -1,0 +1,47 @@
+<dialog
+  #dialog
+  class="dialog"
+  aria-labelledby="vencimiento-titulo"
+  aria-describedby="vencimiento-descripcion"
+  (cancel)="onCancel($event)"
+  (close)="closed.emit()"
+>
+  <form novalidate (submit)="onConfirm($event)">
+    <h2 id="vencimiento-titulo">Cambiar vencimiento</h2>
+    <p id="vencimiento-descripcion">
+      Fecha de vencimiento de la membresía de <strong>{{ restaurant().nombre }}</strong>. Déjala
+      vacía para quitarla.
+    </p>
+
+    <div class="field">
+      <label for="vencimiento-fecha">Vence el</label>
+      <input
+        id="vencimiento-fecha"
+        type="date"
+        [value]="date()"
+        [attr.aria-invalid]="dateError() ? 'true' : null"
+        [attr.aria-describedby]="dateError() ? 'vencimiento-error' : null"
+        (input)="onInput($any($event.target).value)"
+      />
+      @if (dateError(); as message) {
+        <p id="vencimiento-error" class="field__error" role="alert">{{ message }}</p>
+      }
+    </div>
+
+    @if (error(); as message) {
+      <p class="banner banner--error" role="alert">{{ message }}</p>
+    }
+
+    <div class="dialog__actions">
+      <button type="button" class="btn btn--ghost" [disabled]="busy() || !date()" (click)="clear()">
+        Quitar fecha
+      </button>
+      <button type="button" class="btn btn--ghost" [disabled]="busy()" (click)="close()">
+        Cancelar
+      </button>
+      <button type="submit" class="btn btn--primary" [disabled]="busy()" [attr.aria-busy]="busy()">
+        {{ busy() ? 'Guardando…' : 'Guardar' }}
+      </button>
+    </div>
+  </form>
+</dialog>

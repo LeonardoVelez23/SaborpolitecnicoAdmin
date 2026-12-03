@@ -1,0 +1,50 @@
+<dialog
+  #dialog
+  class="dialog"
+  aria-labelledby="renovar-titulo"
+  aria-describedby="renovar-descripcion"
+  (cancel)="onCancel($event)"
+  (close)="closed.emit()"
+>
+  <form novalidate (submit)="onConfirm($event)">
+    <h2 id="renovar-titulo">Renovar membresía</h2>
+    <p id="renovar-descripcion">
+      Renovar la membresía de <strong>{{ restaurant().nombre }}</strong>.
+      @if (current(); as when) {
+        Vence el {{ when }}.
+      } @else {
+        Aún no tiene fecha de vencimiento.
+      }
+    </p>
+
+    <div class="field">
+      <label for="renovar-meses">Periodo</label>
+      <select
+        id="renovar-meses"
+        [value]="selected()"
+        (change)="selected.set(+$any($event.target).value)"
+      >
+        @for (m of months; track m) {
+          <option [value]="m">{{ m === 1 ? '1 mes' : m + ' meses' }}</option>
+        }
+      </select>
+    </div>
+
+    <p class="renew-result" role="status">
+      Nuevo vencimiento: <strong>{{ result() }}</strong>
+    </p>
+
+    @if (error(); as message) {
+      <p class="banner banner--error" role="alert">{{ message }}</p>
+    }
+
+    <div class="dialog__actions">
+      <button type="button" class="btn btn--ghost" [disabled]="busy()" (click)="close()">
+        Cancelar
+      </button>
+      <button type="submit" class="btn btn--primary" [disabled]="busy()" [attr.aria-busy]="busy()">
+        {{ busy() ? 'Renovando…' : 'Confirmar renovación' }}
+      </button>
+    </div>
+  </form>
+</dialog>

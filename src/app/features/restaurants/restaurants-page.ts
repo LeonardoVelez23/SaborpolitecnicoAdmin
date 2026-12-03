@@ -19,8 +19,17 @@ import { EmployeeDialog } from '../users/employee-dialog';
 import { Employee } from '../users/users-api';
 import { formatEmployeeName } from '../users/users-rules';
 import { RestaurantDialog } from './restaurant-dialog';
+import { RestaurantExpiryDialog } from './restaurant-expiry-dialog';
+import { RestaurantRenewDialog } from './restaurant-renew-dialog';
 import { RestaurantStatusDialog } from './restaurant-status-dialog';
 import { Restaurant, RestaurantsApi } from './restaurants-api';
+import {
+  formatMembershipDate,
+  MEMBERSHIP_FILTERS,
+  MembershipFilter,
+  membershipChip,
+  summarizeMembership,
+} from './membership-rules';
 import {
   BranchCountSummary,
   countBranchesByRestaurant,
@@ -35,7 +44,14 @@ import {
 /** Gestión de restaurantes de la plataforma, exclusiva del superadmin (RF-35, RN-22, RN-24). */
 @Component({
   selector: 'sh-restaurants-page',
-  imports: [RestaurantDialog, RestaurantStatusDialog, BranchDialog, EmployeeDialog],
+  imports: [
+    RestaurantDialog,
+    RestaurantStatusDialog,
+    RestaurantRenewDialog,
+    RestaurantExpiryDialog,
+    BranchDialog,
+    EmployeeDialog,
+  ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './restaurants-page.html',
   styleUrl: './restaurants-page.css',
@@ -62,6 +78,13 @@ export class RestaurantsPage {
   protected readonly searchText = signal('');
   protected readonly statusFilter = signal<RestaurantStatusFilter>('todos');
   protected readonly statusFilters = RESTAURANT_STATUS_FILTERS;
+  protected readonly membershipFilter = signal<MembershipFilter>('todas');
+  protected readonly membershipFilters = MEMBERSHIP_FILTERS;
+  protected readonly membershipSummary = computed(() => summarizeMembership(this.restaurants()));
+  protected readonly renewing = signal<Restaurant | undefined>(undefined);
+  protected readonly editingExpiry = signal<Restaurant | undefined>(undefined);
+  protected readonly chip = membershipChip;
+  protected readonly formatMembershipDate = formatMembershipDate;
   protected readonly statusLabels = RESTAURANT_STATUS_LABELS;
   protected readonly adminRestauranteCargo = CARGO_ADMIN_RESTAURANTE;
 
@@ -78,6 +101,7 @@ export class RestaurantsPage {
     filterRestaurants(this.restaurants(), {
       text: this.searchText(),
       status: this.statusFilter(),
+      membership: this.membershipFilter(),
     }),
   );
 
@@ -88,7 +112,10 @@ export class RestaurantsPage {
     () => this.restaurants().filter((r) => r.estado === 'suspendido').length,
   );
   protected readonly hasActiveFilters = computed(
-    () => this.searchText().trim().length > 0 || this.statusFilter() !== 'todos',
+    () =>
+      this.searchText().trim().length > 0 ||
+      this.statusFilter() !== 'todos' ||
+      this.membershipFilter() !== 'todas',
   );
 
   protected readonly formatBranchCount = formatBranchCount;
@@ -118,6 +145,11 @@ export class RestaurantsPage {
   protected clearFilters(): void {
     this.searchText.set('');
     this.statusFilter.set('todos');
+    this.membershipFilter.set('todas');
+  }
+
+  protected toggleMembershipFilter(filter: MembershipFilter): void {
+    this.membershipFilter.update((current) => (current === filter ? 'todas' : filter));
   }
 
   protected branchSummaryFor(restaurantId: number): BranchCountSummary {
@@ -146,6 +178,30 @@ export class RestaurantsPage {
     if (!this.canManage()) return;
     this.rememberOpener(`reason-${restaurant.id}`, trigger);
     this.editingReason.set(restaurant);
+  }
+
+  protected openRenew(restaurant: Restaurant, trigger?: EventTarget | null): void {
+    if (!this.canManage()) return;
+    this.rememberOpener(`renew-${restaurant.id}`, trigger);
+    this.renewing.set(restaurant);
+  }
+
+  protected openExpiry(restaurant: Restaurant, trigger?: EventTarget | null): void {
+    if (!this.canManage()) return;
+    this.rememberOpener(`expiry-${restaurant.id}`, trigger);
+    this.editingExpiry.set(restaurant);
+  }
+
+  protected onMembershipUpdated(updated: Restaurant): void {
+    this.restaurants.update((list) =>
+      sortRestaurants(list.map((r) => (r.id === updated.id ? updated : r))),
+    );
+    const when = formatMembershipDate(updated.membresia_vence_en);
+    this.toast.success(
+      when
+        ? `Membresía de "${updated.nombre}" vigente hasta el ${when}.`
+        : `Se quitó el vencimiento de "${updated.nombre}".`,
+    );
   }
 
   protected openAddBranch(restaurant: Restaurant, trigger?: EventTarget | null): void {
@@ -209,6 +265,8 @@ export class RestaurantsPage {
     this.editing.set(undefined);
     this.togglingStatus.set(undefined);
     this.editingReason.set(undefined);
+    this.renewing.set(undefined);
+    this.editingExpiry.set(undefined);
     this.addingBranchFor.set(undefined);
     this.creatingAdminFor.set(undefined);
     afterNextRender(
