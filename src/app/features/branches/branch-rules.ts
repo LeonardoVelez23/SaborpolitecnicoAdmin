@@ -45,6 +45,7 @@ export interface BranchDraft {
   direccion: string;
   telefono: string;
   payphone_store_id: string;
+  google_place_id: string;
   activa: boolean;
   latitud: string;
   longitud: string;
@@ -228,12 +229,14 @@ export function toBranchCreate(
   const coords = toCoordinatePayload(draft.latitud, draft.longitud);
   const telefono = draft.telefono.trim();
   const storeId = draft.payphone_store_id.trim();
+  const placeId = draft.google_place_id.trim();
   return {
     ...(includeRestaurant ? { restaurante_id: Number(draft.restaurante) } : {}),
     nombre: draft.nombre.trim(),
     direccion: draft.direccion.trim(),
     ...(telefono ? { telefono } : {}),
     ...(storeId ? { payphone_store_id: storeId } : {}),
+    ...(placeId ? { google_place_id: placeId } : {}),
     activa: draft.activa,
     horario,
     latitud: coords.latitud,
@@ -262,9 +265,36 @@ export function toBranchUpdate(
     direccion: draft.direccion.trim(),
     telefono: draft.telefono.trim() || null,
     payphone_store_id: draft.payphone_store_id.trim() || null,
+    google_place_id: draft.google_place_id.trim() || null,
     activa: draft.activa,
     horario,
     latitud: coords.latitud,
     longitud: coords.longitud,
   };
+}
+
+/** Formato del identificador de Google Maps (RN-75). */
+const GOOGLE_PLACE_ID_PATTERN = /^[A-Za-z0-9_-]{10,255}$/;
+
+export const GOOGLE_PLACE_ID_HELP_URL =
+  'https://developers.google.com/maps/documentation/places/web-service/place-id';
+
+/** Valida el ID de Google Maps (opcional; vacío es válido). Devuelve el mensaje o `undefined` (RN-75). */
+export function validateGooglePlaceId(raw: string): string | undefined {
+  const value = raw.trim();
+  if (!value) return undefined;
+  return GOOGLE_PLACE_ID_PATTERN.test(value)
+    ? undefined
+    : 'El ID de Google Maps debe tener entre 10 y 255 caracteres: letras, números, guion y guion bajo.';
+}
+
+/** URL para probar el ID en Google Maps; `null` si no hay ID válido (RF-88). */
+export function googleMapsPlaceUrl(nombre: string, placeId: string): string | null {
+  const id = placeId.trim();
+  if (validateGooglePlaceId(id) !== undefined || !id) return null;
+  return (
+    'https://www.google.com/maps/search/?api=1' +
+    `&query=${encodeURIComponent(nombre.trim() || 'Sucursal')}` +
+    `&query_place_id=${encodeURIComponent(id)}`
+  );
 }
