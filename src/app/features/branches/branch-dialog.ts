@@ -24,7 +24,10 @@ import {
   scheduleToDraft,
   toBranchCreate,
   toBranchUpdate,
+  googleMapsPlaceUrl,
+  GOOGLE_PLACE_ID_HELP_URL,
   validateCoordinatePair,
+  validateGooglePlaceId,
   validateScheduleDraft,
 } from './branch-rules';
 
@@ -56,6 +59,7 @@ export class BranchDialog {
   protected readonly error = signal<string | undefined>(undefined);
   protected readonly scheduleError = signal<string | undefined>(undefined);
   protected readonly coordinatesHelp = COORDINATES_HELP;
+  protected readonly placeIdHelpUrl = GOOGLE_PLACE_ID_HELP_URL;
 
   protected readonly model = signal<BranchDraft>({
     restaurante: '',
@@ -63,6 +67,7 @@ export class BranchDialog {
     direccion: '',
     telefono: '',
     payphone_store_id: '',
+    google_place_id: '',
     activa: true,
     latitud: '',
     longitud: '',
@@ -75,6 +80,9 @@ export class BranchDialog {
   protected readonly isEditing = computed(() => this.branch() !== undefined);
   protected readonly hasCoordinates = computed(
     () => this.model().latitud.trim().length > 0 || this.model().longitud.trim().length > 0,
+  );
+  protected readonly placeTestUrl = computed(() =>
+    googleMapsPlaceUrl(this.model().nombre, this.model().google_place_id),
   );
   protected readonly readOnlyCoords = computed(() => {
     const b = this.branch();
@@ -101,6 +109,11 @@ export class BranchDialog {
     maxLength(path.direccion, 255, { message: 'Máximo 255 caracteres.' });
     maxLength(path.telefono, 20, { message: 'Máximo 20 caracteres.' });
     maxLength(path.payphone_store_id, 100, { message: 'Máximo 100 caracteres.' });
+    validate(path.google_place_id, ({ value }) => {
+      if (!this.fullEdit()) return undefined;
+      const err = validateGooglePlaceId(value());
+      return err ? { kind: 'google_place_id', message: err } : undefined;
+    });
     validate(path.latitud, ({ value, valueOf }) => {
       if (!this.fullEdit()) return undefined;
       const err = validateCoordinatePair(value(), valueOf(path.longitud)).latitud;
@@ -123,6 +136,7 @@ export class BranchDialog {
           direccion: b.direccion,
           telefono: b.telefono ?? '',
           payphone_store_id: b.payphone_store_id ?? '',
+          google_place_id: b.google_place_id ?? '',
           activa: b.activa,
           latitud: b.latitud !== null && b.latitud !== undefined ? String(b.latitud) : '',
           longitud: b.longitud !== null && b.longitud !== undefined ? String(b.longitud) : '',

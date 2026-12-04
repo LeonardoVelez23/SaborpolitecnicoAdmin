@@ -23,6 +23,7 @@ export interface ManagedBranch {
   horario: Schedule | null;
   activa: boolean;
   payphone_store_id: string | null;
+  google_place_id?: string | null;
   latitud: number | null;
   longitud: number | null;
   restaurante?: RestaurantRef | null;
@@ -36,6 +37,7 @@ export interface BranchCreateInput {
   horario: Schedule | null;
   activa: boolean;
   payphone_store_id?: string;
+  google_place_id?: string;
   latitud: number | null;
   longitud: number | null;
 }
@@ -47,6 +49,7 @@ export interface BranchUpdateInput {
   horario?: Schedule | null;
   activa?: boolean;
   payphone_store_id?: string | null;
+  google_place_id?: string | null;
   latitud?: number | null;
   longitud?: number | null;
 }

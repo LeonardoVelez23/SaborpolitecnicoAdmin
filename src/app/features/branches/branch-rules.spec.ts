@@ -7,7 +7,9 @@ import {
   toBranchCreate,
   toBranchUpdate,
   toCoordinatePayload,
+  googleMapsPlaceUrl,
   validateCoordinatePair,
+  validateGooglePlaceId,
   validateScheduleDraft,
 } from './branch-rules';
 
@@ -111,6 +113,7 @@ describe('branch-rules: payloads de creación y edición', () => {
     direccion: '  Av. Amazonas 100  ',
     telefono: '  099111222  ',
     payphone_store_id: '  ST-42  ',
+    google_place_id: '  ChIJ-abcdefgh_12  ',
     activa: true,
     latitud: ' -0.180653 ',
     longitud: ' -78.467834 ',
@@ -123,6 +126,7 @@ describe('branch-rules: payloads de creación y edición', () => {
       direccion: 'Av. Amazonas 100',
       telefono: '099111222',
       payphone_store_id: 'ST-42',
+      google_place_id: 'ChIJ-abcdefgh_12',
       activa: true,
       horario: { lunes: [['08:00', '17:00']] },
       latitud: -0.180653,
@@ -134,6 +138,7 @@ describe('branch-rules: payloads de creación y edición', () => {
         ...baseDraft,
         telefono: '   ',
         payphone_store_id: '',
+        google_place_id: '  ',
         activa: false,
         latitud: '',
         longitud: '',
@@ -152,6 +157,7 @@ describe('branch-rules: payloads de creación y edición', () => {
     expect('restaurante_id' in minimal).toBe(false);
     expect('telefono' in minimal).toBe(false);
     expect('payphone_store_id' in minimal).toBe(false);
+    expect('google_place_id' in minimal).toBe(false);
   });
 
   it('toBranchUpdate envía solo teléfono y horario sin fullEdit, y todos los campos con fullEdit', () => {
@@ -172,6 +178,7 @@ describe('branch-rules: payloads de creación y edición', () => {
       direccion: 'Av. Amazonas 100',
       telefono: '099111222',
       payphone_store_id: 'ST-42',
+      google_place_id: 'ChIJ-abcdefgh_12',
       activa: true,
       horario,
       latitud: -0.180653,
@@ -184,6 +191,7 @@ describe('branch-rules: payloads de creación y edición', () => {
           ...baseDraft,
           telefono: '',
           payphone_store_id: '  ',
+          google_place_id: '',
           latitud: '',
           longitud: '',
         },
@@ -195,10 +203,35 @@ describe('branch-rules: payloads de creación y edición', () => {
       direccion: 'Av. Amazonas 100',
       telefono: null,
       payphone_store_id: null,
+      google_place_id: null,
       activa: true,
       horario: null,
       latitud: null,
       longitud: null,
     });
+  });
+});
+
+describe('branch-rules: ID de Google Maps (RN-75)', () => {
+  it('vacío es válido y los formatos correctos pasan', () => {
+    expect(validateGooglePlaceId('')).toBeUndefined();
+    expect(validateGooglePlaceId('   ')).toBeUndefined();
+    expect(validateGooglePlaceId(' ChIJN1t_tDeuEmsRUsoyG83frY4 ')).toBeUndefined();
+    expect(validateGooglePlaceId('a'.repeat(255))).toBeUndefined();
+  });
+
+  it('rechaza cortos, largos y caracteres no permitidos', () => {
+    expect(validateGooglePlaceId('corto')).toContain('10 y 255');
+    expect(validateGooglePlaceId('a'.repeat(256))).toBeDefined();
+    expect(validateGooglePlaceId('ChIJ con espacios')).toBeDefined();
+    expect(validateGooglePlaceId('ChIJ12345678$%')).toBeDefined();
+  });
+
+  it('googleMapsPlaceUrl codifica nombre e ID y devuelve null sin ID válido', () => {
+    expect(googleMapsPlaceUrl('Sabor & Más', ' ChIJN1t_tDeuEmsRUsoyG83frY4 ')).toBe(
+      'https://www.google.com/maps/search/?api=1&query=Sabor%20%26%20M%C3%A1s&query_place_id=ChIJN1t_tDeuEmsRUsoyG83frY4',
+    );
+    expect(googleMapsPlaceUrl('X', '')).toBeNull();
+    expect(googleMapsPlaceUrl('X', 'corto')).toBeNull();
   });
 });

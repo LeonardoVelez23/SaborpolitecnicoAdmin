@@ -216,6 +216,39 @@ describe('BranchesPage', () => {
     await fixture.whenStable();
   });
 
+  it('el admin de restaurante guarda el ID de Google Maps y ve el enlace de prueba', async () => {
+    const { fixture, el } = await render({
+      rol: 'admin',
+      cargo: 'admin_restaurante',
+      restaurante_id: 1,
+      sucursal_id: null,
+    });
+
+    (el.querySelector('[aria-label="Editar Principal"]') as HTMLButtonElement).click();
+    await fixture.whenStable();
+
+    expect(el.querySelector('a[href*="place-id"][rel="noopener"]')).not.toBeNull();
+    expect(el.querySelector('a[href*="query_place_id"]')).toBeNull();
+
+    type(el, '#s-place-id', 'corto');
+    el.querySelector<HTMLFormElement>('dialog form')!.dispatchEvent(new Event('submit'));
+    await fixture.whenStable();
+    backend.expectNone(`${API}/sucursales/1`);
+    expect(el.querySelector('#s-place-id')!.getAttribute('aria-invalid')).toBe('true');
+
+    type(el, '#s-place-id', 'ChIJN1t_tDeuEmsRUsoyG83frY4');
+    await fixture.whenStable();
+    const test = el.querySelector<HTMLAnchorElement>('a[href*="query_place_id"]')!;
+    expect(test.href).toContain('query=Principal&query_place_id=ChIJN1t_tDeuEmsRUsoyG83frY4');
+    expect(test.target).toBe('_blank');
+
+    el.querySelector<HTMLFormElement>('dialog form')!.dispatchEvent(new Event('submit'));
+    const req = backend.expectOne(`${API}/sucursales/1`);
+    expect(req.request.body.google_place_id).toBe('ChIJN1t_tDeuEmsRUsoyG83frY4');
+    req.flush({ success: true, data: BRANCHES[0] });
+    await fixture.whenStable();
+  });
+
   it('el admin de sucursal solo edita teléfono y horario', async () => {
     const { fixture, el } = await render({
       rol: 'admin',
@@ -231,6 +264,7 @@ describe('BranchesPage', () => {
     await fixture.whenStable();
 
     expect(el.querySelector('#s-latitud')).toBeNull();
+    expect(el.querySelector('#s-place-id')).toBeNull();
     type(el, '#s-telefono', '099888777');
     el.querySelector<HTMLFormElement>('dialog form')!.dispatchEvent(new Event('submit'));
 

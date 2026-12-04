@@ -104,6 +104,37 @@
             <p class="field__error">{{ branchForm.payphone_store_id().errors()[0]?.message }}</p>
           }
         </div>
+
+        <div class="field">
+          <label for="s-place-id">ID de Google Maps <span class="optional">(opcional)</span></label>
+          <input
+            id="s-place-id"
+            type="text"
+            autocomplete="off"
+            spellcheck="false"
+            aria-describedby="s-place-id-ayuda"
+            [formField]="branchForm.google_place_id"
+            [attr.aria-invalid]="
+              branchForm.google_place_id().touched() && branchForm.google_place_id().invalid()
+            "
+          />
+          <p id="s-place-id-ayuda" class="optional hint">
+            Sirve para el botón «Ver reseñas en Google» de la app. Encuéntralo en el
+            <a [href]="placeIdHelpUrl" target="_blank" rel="noopener"
+              >buscador de Place ID de Google</a
+            >.
+          </p>
+          @if (branchForm.google_place_id().touched() && branchForm.google_place_id().invalid()) {
+            <p class="field__error" role="alert">
+              {{ branchForm.google_place_id().errors()[0]?.message }}
+            </p>
+          }
+          @if (placeTestUrl(); as testUrl) {
+            <p class="hint">
+              <a [href]="testUrl" target="_blank" rel="noopener">Probar en Google Maps</a>
+            </p>
+          }
+        </div>
       </div>
 
       <fieldset class="field coords">
