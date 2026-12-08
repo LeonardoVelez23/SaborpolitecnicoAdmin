@@ -1,6 +1,9 @@
 import {
   actionsFor,
   advanceChanges,
+  compareByPickup,
+  formatPickup,
+  lineNote,
   formatElapsed,
   isOrderChargeable,
   nextActions,
@@ -114,5 +117,40 @@ describe('reglas del tablero de pedidos', () => {
   it('calcula el día en la zona del restaurante', () => {
     // 03:00 UTC del 25 es aún el 24 en Guayaquil (UTC-5).
     expect(todayIn('America/Guayaquil', new Date('2026-11-25T03:00:00Z'))).toBe('2026-11-24');
+  });
+});
+
+describe('hora de retiro y notas', () => {
+  // 2026-12-08 15:00 en Guayaquil (UTC-5) = 20:00Z
+  const now = new Date('2026-12-08T20:00:00Z');
+
+  it('formatea «Lo antes posible», hoy, mañana y otros días en hora de Guayaquil', () => {
+    expect(formatPickup(null, now)).toBe('Lo antes posible');
+    expect(formatPickup(undefined, now)).toBe('Lo antes posible');
+    expect(formatPickup('2026-12-08T18:30:00Z', now)).toBe('Hoy 13:30');
+    expect(formatPickup('2026-12-09T14:00:00Z', now)).toBe('Mañana 09:00');
+    expect(formatPickup('2026-12-12T14:00:00Z', now)).toContain('09:00');
+    expect(formatPickup('2026-12-12T14:00:00Z', now)).not.toMatch(/Hoy|Mañana/);
+  });
+
+  it('usa el día local: 23:30 de Guayaquil sigue siendo hoy aunque en UTC sea mañana', () => {
+    expect(formatPickup('2026-12-09T04:30:00Z', now)).toBe('Hoy 23:30');
+  });
+
+  it('ordena por COALESCE(hora_retiro, creación) ascendente y desempata por id', () => {
+    const list = [
+      order({ id: 1, createdAt: '2026-12-08T15:00:00Z', hora_retiro: '2026-12-08T19:00:00Z' }),
+      order({ id: 2, createdAt: '2026-12-08T16:00:00Z', hora_retiro: null }),
+      order({ id: 3, createdAt: '2026-12-08T14:00:00Z', hora_retiro: '2026-12-08T17:00:00Z' }),
+      order({ id: 4, createdAt: '2026-12-08T16:00:00Z' }),
+    ];
+    expect([...list].sort(compareByPickup).map((o) => o.id)).toEqual([2, 4, 3, 1]);
+  });
+
+  it('descarta notas vacías', () => {
+    expect(lineNote({ nota: '  sin cebolla ' })).toBe('sin cebolla');
+    expect(lineNote({ nota: '   ' })).toBeUndefined();
+    expect(lineNote({ nota: null })).toBeUndefined();
+    expect(lineNote({})).toBeUndefined();
   });
 });

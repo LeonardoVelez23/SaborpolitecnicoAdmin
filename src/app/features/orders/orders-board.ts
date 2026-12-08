@@ -15,6 +15,7 @@ import { AssignField, OrderCard } from './order-card';
 import {
   ACTIVE_STATUSES,
   advanceChanges,
+  compareByPickup,
   STATUS_LABELS,
   StatusAction,
   todayIn,
@@ -65,9 +66,7 @@ export class OrdersBoard {
     return ACTIVE_STATUSES.map((status) => ({
       status,
       label: STATUS_LABELS[status],
-      orders: visible
-        .filter((o) => o.estado === status)
-        .sort((a, b) => Date.parse(a.createdAt) - Date.parse(b.createdAt)),
+      orders: visible.filter((o) => o.estado === status).sort(compareByPickup),
     }));
   });
 

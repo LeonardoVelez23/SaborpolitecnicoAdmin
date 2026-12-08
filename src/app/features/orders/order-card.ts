@@ -5,8 +5,10 @@ import {
   elapsedMinutes,
   formatElapsed,
   formatMoney,
+  formatPickup,
   isFinal,
   isOrderChargeable,
+  lineNote,
   PAYMENT_LABELS,
   personName,
   StatusAction,
@@ -42,6 +44,11 @@ export class OrderCard {
   protected readonly urgency = computed(() =>
     isFinal(this.order().estado) ? 'normal' : urgency(this.minutes()),
   );
+  protected readonly pickup = computed(() =>
+    formatPickup(this.order().hora_retiro, new Date(this.now())),
+  );
+  protected readonly asap = computed(() => !this.order().hora_retiro);
+  protected readonly note = lineNote;
   protected readonly clientName = computed(
     () => personName(this.order().cliente) || `Cliente #${this.order().cliente_id}`,
   );

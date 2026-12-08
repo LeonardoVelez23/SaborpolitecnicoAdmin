@@ -309,3 +309,9 @@ export function formatRating(
   const value = average.toFixed(1).replace('.', ',');
   return `${value} ★ (${count} ${count === 1 ? 'calificación' : 'calificaciones'})`;
 }
+
+/** «~15 min» o «—» si la sucursal no tiene tiempo estimado. */
+export function formatEstimatedTime(minutes: number | null | undefined): string {
+  if (typeof minutes !== 'number' || !Number.isFinite(minutes) || minutes <= 0) return '—';
+  return `~${Math.round(minutes)} min`;
+}

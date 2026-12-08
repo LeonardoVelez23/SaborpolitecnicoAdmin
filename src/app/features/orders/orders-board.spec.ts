@@ -59,6 +59,28 @@ describe('OrdersBoard', () => {
     expect(columns[3].textContent).toContain('#2');
   });
 
+  it('ordena cada columna por hora de retiro o, sin ella, por creación', async () => {
+    const { el } = await render('cajero', [
+      order({
+        id: 1,
+        fecha: today,
+        createdAt: '2026-12-08T15:00:00Z',
+        hora_retiro: '2026-12-08T19:00:00Z',
+      }),
+      order({ id: 2, fecha: today, createdAt: '2026-12-08T16:00:00Z', hora_retiro: null }),
+      order({
+        id: 3,
+        fecha: today,
+        createdAt: '2026-12-08T14:00:00Z',
+        hora_retiro: '2026-12-08T17:00:00Z',
+      }),
+    ]);
+    const ids = [...el.querySelectorAll('section.column')[0].querySelectorAll('h3')].map((h) =>
+      h.textContent?.trim(),
+    );
+    expect(ids).toEqual(['#2', '#3', '#1']);
+  });
+
   it('al confirmar asigna como responsable a quien avanza', async () => {
     const { fixture, el } = await render('cajero', [order({ id: 1, fecha: today })]);
     [...el.querySelectorAll('button')].find((b) => b.textContent?.trim() === 'Confirmar')!.click();

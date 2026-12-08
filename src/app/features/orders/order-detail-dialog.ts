@@ -10,6 +10,8 @@ import {
 } from '@angular/core';
 import {
   formatMoney,
+  formatPickup,
+  lineNote,
   METHOD_LABELS,
   ORDER_STATUS_LABELS,
   PAYMENT_LABELS,
@@ -37,6 +39,8 @@ export class OrderDetailDialog {
   readonly closed = output<void>();
 
   protected readonly statusLabel = computed(() => ORDER_STATUS_LABELS[this.order().estado]);
+  protected readonly pickup = computed(() => formatPickup(this.order().hora_retiro));
+  protected readonly note = lineNote;
   protected readonly modalityLabel = computed(() =>
     this.order().modalidad === 'presencial' ? 'Presencial' : 'En línea',
   );

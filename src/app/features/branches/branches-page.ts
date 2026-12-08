@@ -5,7 +5,7 @@ import { SessionStore } from '../../core/auth/session-store';
 import { ToastService } from '../../core/ui/toast.service';
 import { BranchDialog } from './branch-dialog';
 import { BranchesApi, ManagedBranch, RestaurantRef } from './branches-api';
-import { formatCoordinates, formatRating } from './branch-rules';
+import { formatCoordinates, formatEstimatedTime, formatRating } from './branch-rules';
 
 /** Listado y edición de sucursales del alcance del administrador (RF-36). */
 @Component({
@@ -36,6 +36,7 @@ export class BranchesPage {
 
   protected readonly formatCoordinates = formatCoordinates;
   protected readonly formatRating = formatRating;
+  protected readonly formatEstimatedTime = formatEstimatedTime;
 
   constructor() {
     void this.load();

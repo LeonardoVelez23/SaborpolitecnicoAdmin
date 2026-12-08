@@ -37,6 +37,7 @@
               <th scope="col">Dirección</th>
               <th scope="col">Teléfono</th>
               <th scope="col">Ubicación</th>
+              <th scope="col">Tiempo estimado</th>
               <th scope="col">Calificación</th>
               <th scope="col">Estado</th>
               <th scope="col"><span class="sr-only">Acciones</span></th>
@@ -60,6 +61,7 @@
                     <span class="meta">Sin coordenadas</span>
                   }
                 </td>
+                <td class="eta">{{ formatEstimatedTime(b.tiempo_estimado_min) }}</td>
                 <td class="rating">
                   {{ formatRating(b.calificacion_promedio, b.calificaciones_total) }}
                 </td>

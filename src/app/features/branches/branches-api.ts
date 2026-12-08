@@ -26,6 +26,8 @@ export interface ManagedBranch {
   google_place_id?: string | null;
   latitud: number | null;
   longitud: number | null;
+  /** Tiempo estimado de preparación en minutos (opcional). */
+  tiempo_estimado_min?: number | null;
   restaurante?: RestaurantRef | null;
   /** Promedio de 1 decimal o `null` sin calificaciones. */
   calificacion_promedio?: number | null;
