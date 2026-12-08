@@ -24,6 +24,8 @@ const BRANCHES: ManagedBranch[] = [
     payphone_store_id: 'ST-1',
     latitud: -0.210345,
     longitud: -78.488512,
+    calificacion_promedio: 4.6,
+    calificaciones_total: 32,
     restaurante: { id: 1, nombre: 'Sabor Politécnico' },
   },
   {
@@ -37,6 +39,8 @@ const BRANCHES: ManagedBranch[] = [
     payphone_store_id: null,
     latitud: null,
     longitud: null,
+    calificacion_promedio: null,
+    calificaciones_total: 0,
     restaurante: { id: 1, nombre: 'Sabor Politécnico' },
   },
 ];
@@ -98,6 +102,19 @@ describe('BranchesPage', () => {
     expect(rows.length).toBe(2);
     expect(el.textContent).toContain('-0.210345, -78.488512');
     expect(el.textContent).toContain('Sin coordenadas');
+  });
+
+  it('muestra la calificación promedio de cada sucursal o «Sin calificaciones»', async () => {
+    const { el } = await render({
+      rol: 'admin',
+      cargo: 'admin_restaurante',
+      restaurante_id: 1,
+      sucursal_id: null,
+    });
+    const cells = Array.from(el.querySelectorAll('tbody td.rating')).map((c) =>
+      c.textContent?.trim(),
+    );
+    expect(cells).toEqual(['Sin calificaciones', '4,6 ★ (32 calificaciones)']);
   });
 
   it('crea una sucursal pegando "lat, lng" en un solo campo', async () => {

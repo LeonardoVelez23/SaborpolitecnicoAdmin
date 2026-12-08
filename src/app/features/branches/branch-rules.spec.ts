@@ -235,3 +235,17 @@ describe('branch-rules: ID de Google Maps (RN-75)', () => {
     expect(googleMapsPlaceUrl('X', 'corto')).toBeNull();
   });
 });
+
+describe('formatRating', () => {
+  it('muestra promedio con coma, estrella y total', async () => {
+    const { formatRating } = await import('./branch-rules');
+    expect(formatRating(4.6, 32)).toBe('4,6 ★ (32 calificaciones)');
+    expect(formatRating(5, 1)).toBe('5,0 ★ (1 calificación)');
+  });
+
+  it('muestra «Sin calificaciones» si no hay promedio o total', async () => {
+    const { formatRating } = await import('./branch-rules');
+    expect(formatRating(null, 0)).toBe('Sin calificaciones');
+    expect(formatRating(undefined, undefined)).toBe('Sin calificaciones');
+  });
+});

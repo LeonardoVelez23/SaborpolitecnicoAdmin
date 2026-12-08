@@ -27,6 +27,9 @@ export interface ManagedBranch {
   latitud: number | null;
   longitud: number | null;
   restaurante?: RestaurantRef | null;
+  /** Promedio de 1 decimal o `null` sin calificaciones. */
+  calificacion_promedio?: number | null;
+  calificaciones_total?: number;
 }
 
 export interface BranchCreateInput {

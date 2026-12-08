@@ -115,6 +115,20 @@ export const routes: Routes = [
           import('./features/restaurants/restaurants-page').then((m) => m.RestaurantsPage),
       },
       {
+        path: 'mi-restaurante',
+        title: 'Mi restaurante · SaborHub',
+        canActivate: [roleGuard],
+        data: {
+          roles: ADMIN_ROLES,
+          permission: 'restaurants.editOwn',
+          title: 'Mi restaurante',
+          stage: 'A7',
+          description: 'Datos y etiquetas de cocina de tu restaurante.',
+        },
+        loadComponent: () =>
+          import('./features/restaurants/my-restaurant-page').then((m) => m.MyRestaurantPage),
+      },
+      {
         path: 'sucursales',
         title: 'Sucursales · SaborHub',
         canActivate: [roleGuard],

@@ -1,5 +1,6 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { errorMessage } from '../../core/api/api';
+import { validateCuisineTags } from './cuisine-tags-rules';
 import { matchesMembershipFilter, MembershipFilter, sortByMembership } from './membership-rules';
 import {
   Restaurant,
@@ -40,7 +41,8 @@ export interface BranchCountSummary {
   readonly active: number;
 }
 
-export type RestaurantField = 'nombre' | 'ruc' | 'telefono' | 'correo_electronico';
+export type RestaurantField =
+  'nombre' | 'ruc' | 'telefono' | 'correo_electronico' | 'etiquetas_cocina';
 export type RestaurantFieldErrors = Partial<Record<RestaurantField, string>>;
 
 export interface RestaurantDraft {
@@ -48,6 +50,8 @@ export interface RestaurantDraft {
   readonly ruc: string;
   readonly telefono: string;
   readonly correo_electronico: string;
+  /** Solo cuando quien edita puede cambiarlas; si falta, no se envían. */
+  readonly etiquetas_cocina?: readonly string[];
 }
 
 export interface MappedRestaurantServerError {
@@ -135,6 +139,11 @@ export function validateRestaurantDraft(draft: RestaurantDraft): RestaurantField
     }
   }
 
+  if (draft.etiquetas_cocina) {
+    const tagsError = validateCuisineTags(draft.etiquetas_cocina);
+    if (tagsError) errors.etiquetas_cocina = tagsError;
+  }
+
   return errors;
 }
 
@@ -150,18 +159,21 @@ export function toRestaurantCreateInput(draft: RestaurantDraft): RestaurantCreat
   if (ruc) input.ruc = ruc;
   if (telefono) input.telefono = telefono;
   if (correo) input.correo_electronico = correo;
+  if (draft.etiquetas_cocina?.length) input.etiquetas_cocina = [...draft.etiquetas_cocina];
 
   return input;
 }
 
 /** Construye el cuerpo de `PUT /restaurantes/{id}` enviando `null` al vaciar opcionales. */
 export function toRestaurantUpdateInput(draft: RestaurantDraft): RestaurantUpdateInput {
-  return {
+  const input: RestaurantUpdateInput = {
     nombre: draft.nombre.trim(),
     ruc: draft.ruc.trim() || null,
     telefono: draft.telefono.trim() || null,
     correo_electronico: draft.correo_electronico.trim().toLowerCase() || null,
   };
+  if (draft.etiquetas_cocina) input.etiquetas_cocina = [...draft.etiquetas_cocina];
+  return input;
 }
 
 /**
@@ -184,6 +196,7 @@ export function mapRestaurantServerError(error: unknown): MappedRestaurantServer
       fieldErrors.correo_electronico = banner;
     }
     if (normalized.includes('telefono')) fieldErrors.telefono = banner;
+    if (normalized.includes('etiqueta')) fieldErrors.etiquetas_cocina = banner;
   }
 
   return { banner, fieldErrors };

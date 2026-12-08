@@ -91,6 +91,43 @@
       }
     </div>
 
+    @if (canEditTags()) {
+      <fieldset
+        id="r-etiquetas"
+        class="field"
+        [attr.aria-describedby]="
+          fieldErrors().etiquetas_cocina
+            ? 'r-etiquetas-ayuda r-etiquetas-error'
+            : 'r-etiquetas-ayuda'
+        "
+      >
+        <legend>
+          Etiquetas de cocina <span class="optional">(opcional)</span>
+          <span id="r-etiquetas-contador" class="tags-counter" aria-live="polite">{{
+            tagsCounter()
+          }}</span>
+        </legend>
+        <div class="tags">
+          @for (tag of tagOptions; track tag.value) {
+            <label class="tag" [class.tag--on]="hasTag(tag.value)">
+              <input
+                type="checkbox"
+                [value]="tag.value"
+                [checked]="hasTag(tag.value)"
+                [disabled]="busy()"
+                (change)="toggleTag(tag.value)"
+              />
+              <span>{{ tag.label }}</span>
+            </label>
+          }
+        </div>
+        <p id="r-etiquetas-ayuda" class="optional hint">{{ tagsHelp }}</p>
+        @if (fieldErrors().etiquetas_cocina; as err) {
+          <p id="r-etiquetas-error" class="field__error" role="alert">{{ err }}</p>
+        }
+      </fieldset>
+    }
+
     @if (!isEditing()) {
       <p class="dialog-note">
         Después de crear el restaurante podrás agregar su primera sucursal y crear su administrador

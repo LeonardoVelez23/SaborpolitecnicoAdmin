@@ -284,6 +284,8 @@ describe('can (tabla declarativa de permisos)', () => {
       'branches.view': ['admin'],
       'branches.manage': ['admin'],
       'restaurants.manage': ['admin'],
+      'restaurants.cuisineTags': ['admin'],
+      'restaurants.editOwn': [], // solo admin_restaurante (alcance restaurant); se prueba abajo
       'employees.manage': ['admin'],
       'employees.assignBranch': ['admin'],
       'employees.assignRestaurant': ['admin'],
@@ -305,5 +307,23 @@ describe('can (tabla declarativa de permisos)', () => {
         expect(can(subject, action), `${rol} → ${action}`).toBe(allowedRoles.includes(rol));
       }
     }
+  });
+});
+
+describe('restaurants.editOwn', () => {
+  it('solo el admin_restaurante edita su restaurante desde «Mi restaurante»', () => {
+    expect(can({ rol: 'admin', cargo: 'admin_restaurante' }, 'restaurants.editOwn')).toBe(true);
+    expect(can({ rol: 'admin', cargo: 'superadmin' }, 'restaurants.editOwn')).toBe(false);
+    expect(can({ rol: 'admin', cargo: 'admin' }, 'restaurants.editOwn')).toBe(false);
+    expect(can({ rol: 'cajero', cargo: 'cajero' }, 'restaurants.editOwn')).toBe(false);
+  });
+});
+
+describe('restaurants.cuisineTags', () => {
+  it('solo superadmin y admin_restaurante', () => {
+    expect(can({ rol: 'admin', cargo: 'superadmin' }, 'restaurants.cuisineTags')).toBe(true);
+    expect(can({ rol: 'admin', cargo: 'admin_restaurante' }, 'restaurants.cuisineTags')).toBe(true);
+    expect(can({ rol: 'admin', cargo: 'admin' }, 'restaurants.cuisineTags')).toBe(false);
+    expect(can({ rol: 'cajero', cargo: 'cajero' }, 'restaurants.cuisineTags')).toBe(false);
   });
 });
