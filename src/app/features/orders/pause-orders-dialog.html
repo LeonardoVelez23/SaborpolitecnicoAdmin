@@ -1,0 +1,77 @@
+<dialog #dialog class="dialog" aria-labelledby="pausar-titulo" (close)="closed.emit()">
+  <form novalidate (submit)="onSubmit($event)">
+    <h2 id="pausar-titulo">Pausar pedidos en línea</h2>
+
+    <p class="pause-intro">
+      Durante la pausa los clientes no podrán hacer pedidos inmediatos en línea. Los pedidos
+      presenciales siguen funcionando con normalidad.
+    </p>
+
+    @if (error(); as message) {
+      <p class="banner banner--error" role="alert">{{ message }}</p>
+    }
+
+    @if (needsBranchPicker()) {
+      <div class="field">
+        <label for="pausa-sucursal">Sucursal</label>
+        <select
+          id="pausa-sucursal"
+          [formField]="pauseForm.branchId"
+          [attr.aria-invalid]="pauseForm.branchId().touched() && pauseForm.branchId().invalid()"
+        >
+          <option value="">Elige una sucursal</option>
+          @for (b of branches(); track b.id) {
+            <option [value]="b.id">
+              {{ b.restaurante?.nombre ? b.restaurante?.nombre + ' · ' : '' }}{{ b.nombre }}
+            </option>
+          }
+        </select>
+        @if (pauseForm.branchId().touched() && pauseForm.branchId().invalid()) {
+          <p class="field__error">{{ pauseForm.branchId().errors()[0]?.message }}</p>
+        }
+      </div>
+    }
+
+    <fieldset class="field">
+      <legend>Duración</legend>
+      <div class="options pause-durations">
+        @for (minutes of durations; track minutes) {
+          <label class="option pause-duration">
+            <input type="radio" [value]="'' + minutes" [formField]="pauseForm.minutos" />
+            <span>{{ minutes }} min</span>
+          </label>
+        }
+      </div>
+    </fieldset>
+
+    <div class="field">
+      <label for="pausa-motivo">Motivo <span class="optional">(opcional)</span></label>
+      <input
+        id="pausa-motivo"
+        type="text"
+        autocomplete="off"
+        placeholder="Ej. Cocina saturada"
+        [formField]="pauseForm.motivo"
+        [attr.aria-invalid]="pauseForm.motivo().touched() && pauseForm.motivo().invalid()"
+        aria-describedby="pausa-motivo-ayuda pausa-motivo-error"
+      />
+      <p id="pausa-motivo-ayuda" class="optional hint">
+        {{ reasonLength() }} / {{ maxReasonLength }} caracteres.
+      </p>
+      @if (pauseForm.motivo().touched() && pauseForm.motivo().invalid()) {
+        <p id="pausa-motivo-error" class="field__error">
+          {{ pauseForm.motivo().errors()[0]?.message }}
+        </p>
+      }
+    </div>
+
+    <div class="dialog__actions">
+      <button type="button" class="btn btn--ghost" [disabled]="busy()" (click)="close()">
+        Cancelar
+      </button>
+      <button type="submit" class="btn btn--primary" [disabled]="busy()" [attr.aria-busy]="busy()">
+        {{ busy() ? 'Pausando…' : 'Pausar pedidos' }}
+      </button>
+    </div>
+  </form>
+</dialog>

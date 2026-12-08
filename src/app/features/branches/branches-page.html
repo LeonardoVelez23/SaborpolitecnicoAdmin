@@ -66,9 +66,19 @@
                   {{ formatRating(b.calificacion_promedio, b.calificaciones_total) }}
                 </td>
                 <td>
-                  <span [class]="b.activa ? 'badge badge--on' : 'badge badge--off'">
-                    {{ b.activa ? 'Activa' : 'Inactiva' }}
-                  </span>
+                  <div class="status-badges">
+                    <span [class]="b.activa ? 'badge badge--on' : 'badge badge--off'">
+                      {{ b.activa ? 'Activa' : 'Inactiva' }}
+                    </span>
+                    @if (formatBranchPauseLabel(b.pausada_hasta); as pauseLabel) {
+                      <span
+                        class="badge badge--paused"
+                        [attr.title]="b.motivo_pausa || null"
+                      >
+                        {{ pauseLabel }}
+                      </span>
+                    }
+                  </div>
                 </td>
                 <td class="actions">
                   <button

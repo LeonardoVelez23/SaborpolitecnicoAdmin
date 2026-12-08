@@ -2,15 +2,23 @@ import {
   actionsFor,
   advanceChanges,
   compareByPickup,
-  formatPickup,
-  lineNote,
+  findNewRequestedOrders,
   formatElapsed,
+  formatNewOrdersNotice,
+  formatPickup,
   isOrderChargeable,
+  lineNote,
+  mergeSeenOrderIds,
   nextActions,
   ORDER_TRANSITIONS,
   referenceRequired,
+  requiresPickupCode,
+  isPickupCodeLocked,
+  deliverWithoutCodeChanges,
+  sanitizePickupCode,
   todayIn,
   urgency,
+  validatePickupCode,
 } from './order-rules';
 import { order, payment } from './testing';
 
@@ -152,5 +160,101 @@ describe('hora de retiro y notas', () => {
     expect(lineNote({ nota: '   ' })).toBeUndefined();
     expect(lineNote({ nota: null })).toBeUndefined();
     expect(lineNote({})).toBeUndefined();
+  });
+});
+
+describe('código de retiro (RF-98)', () => {
+  it('solo exige código al pasar a entregado un pedido en línea', () => {
+    expect(requiresPickupCode({ modalidad: 'en línea' }, 'entregado')).toBe(true);
+    expect(requiresPickupCode({ modalidad: 'presencial' }, 'entregado')).toBe(false);
+    expect(requiresPickupCode({ modalidad: 'en línea' }, 'listo')).toBe(false);
+    expect(requiresPickupCode({ modalidad: 'en línea' }, 'cancelado')).toBe(false);
+  });
+
+  it('prefiere requiere_codigo del servidor y entrega sin diálogo si es false', () => {
+    expect(requiresPickupCode({ modalidad: 'en línea', requiere_codigo: false }, 'entregado')).toBe(
+      false,
+    );
+    expect(
+      requiresPickupCode({ modalidad: 'presencial', requiere_codigo: true }, 'entregado'),
+    ).toBe(true);
+  });
+
+  it('detecta el bloqueo y arma la entrega sin código', () => {
+    expect(isPickupCodeLocked({ codigo_bloqueado: true })).toBe(true);
+    expect(isPickupCodeLocked({})).toBe(false);
+    expect(
+      deliverWithoutCodeChanges(order({ estado: 'listo', empleado_id: 2 }), {
+        id: 1,
+        rol: 'admin',
+      }),
+    ).toEqual({ estado: 'entregado', entrega_sin_codigo: true });
+  });
+
+  it('limpia y valida códigos de exactamente 4 dígitos conservando ceros a la izquierda', () => {
+    expect(sanitizePickupCode('04a8-29')).toBe('0482');
+    expect(validatePickupCode('0042')).toBeUndefined();
+    expect(validatePickupCode('4821')).toBeUndefined();
+    expect(validatePickupCode('482')).toBeDefined();
+    expect(validatePickupCode('48210')).toBeDefined();
+    expect(validatePickupCode('abcd')).toBeDefined();
+  });
+
+  it('incluye codigo_retiro en advanceChanges cuando se proporciona', () => {
+    expect(
+      advanceChanges(
+        order({ modalidad: 'en línea', estado: 'listo', empleado_id: null }),
+        'entregado',
+        { id: 8, rol: 'mesero' },
+        '0482',
+      ),
+    ).toEqual({
+      estado: 'entregado',
+      codigo_retiro: '0482',
+    });
+
+    expect(
+      advanceChanges(
+        order({ modalidad: 'en línea', estado: 'listo', empleado_id: null }),
+        'entregado',
+        { id: 5, rol: 'cajero' },
+        '4821',
+      ),
+    ).toEqual({
+      estado: 'entregado',
+      empleado_id: 5,
+      codigo_retiro: '4821',
+    });
+  });
+});
+
+describe('detección de pedidos nuevos en solicitado (RF-101)', () => {
+  it('ignora la primera carga cuando seenIds es null', () => {
+    const initial = [
+      order({ id: 1, estado: 'solicitado' }),
+      order({ id: 2, estado: 'confirmado' }),
+    ];
+    expect(findNewRequestedOrders(initial, null)).toEqual([]);
+  });
+
+  it('detecta solo pedidos en solicitado con IDs no vistos y acumula los vistos', () => {
+    const first = [order({ id: 1, estado: 'solicitado' }), order({ id: 2, estado: 'confirmado' })];
+    const seenAfterFirst = mergeSeenOrderIds(null, first);
+
+    const second = [
+      ...first,
+      order({ id: 3, estado: 'solicitado' }),
+      order({ id: 4, estado: 'confirmado' }),
+    ];
+    expect(findNewRequestedOrders(second, seenAfterFirst).map((o) => o.id)).toEqual([3]);
+
+    const seenAfterSecond = mergeSeenOrderIds(seenAfterFirst, second);
+    expect(findNewRequestedOrders(second, seenAfterSecond)).toEqual([]);
+  });
+
+  it('formatea el aviso visual de pedidos nuevos', () => {
+    expect(formatNewOrdersNotice([])).toBe('');
+    expect(formatNewOrdersNotice([{ id: 12 }])).toBe('Nuevo pedido #12');
+    expect(formatNewOrdersNotice([{ id: 12 }, { id: 15 }])).toBe('2 pedidos nuevos (#12, #15)');
   });
 });

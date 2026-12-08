@@ -5,6 +5,7 @@ import {
   IMAGE_CODE_PATTERN,
   IMAGE_STORAGE_UNCONFIGURED_MESSAGE,
   imageCodeFrom,
+  nextProductStatus,
   PRODUCT_IMAGE_MAX_BYTES,
   productImageErrorMessage,
   roundPrice,
@@ -104,5 +105,10 @@ describe('reglas del catálogo', () => {
     expect(productImageErrorMessage({ status: 413 }, () => 'Imagen muy grande')).toBe(
       'Imagen muy grande',
     );
+  });
+
+  it('alterna el estado operativo de disponibilidad (RF-99)', () => {
+    expect(nextProductStatus('disponible')).toBe('no disponible');
+    expect(nextProductStatus('no disponible')).toBe('disponible');
   });
 });

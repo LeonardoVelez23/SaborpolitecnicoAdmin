@@ -1,4 +1,4 @@
-import { CatalogProduct } from './catalog-api';
+import { CatalogProduct, ProductStatus } from './catalog-api';
 
 /** Reglas puras del catálogo (RF-09 a RF-12). */
 
@@ -104,6 +104,11 @@ export function productImageErrorMessage(
     return IMAGE_STORAGE_UNCONFIGURED_MESSAGE;
   }
   return fallback(error);
+}
+
+/** Estado opuesto al alternar disponibilidad rápida desde la operación (RF-99). */
+export function nextProductStatus(current: ProductStatus): ProductStatus {
+  return current === 'disponible' ? 'no disponible' : 'disponible';
 }
 
 /** Minúsculas sin tildes (la ñ queda como n). */

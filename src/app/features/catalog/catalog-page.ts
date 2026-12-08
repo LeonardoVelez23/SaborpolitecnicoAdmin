@@ -9,6 +9,7 @@ import { CatalogApi, CatalogProduct, Category } from './catalog-api';
 import {
   countByCategory,
   filterProducts,
+  nextProductStatus,
   STATUS_FILTERS,
   StatusFilter,
   stockLevel,
@@ -46,10 +47,14 @@ export class CatalogPage {
 
   protected readonly confirmingProduct = signal<number | undefined>(undefined);
   protected readonly busyProduct = signal<number | undefined>(undefined);
+  protected readonly togglingIds = signal<ReadonlySet<number>>(new Set());
+  protected readonly statusError = signal<string | undefined>(undefined);
 
   protected readonly editing = signal<CatalogProduct | undefined>(undefined);
   protected readonly creating = signal(false);
 
+  protected readonly canManage = computed(() => can(this.user(), 'catalog.manage'));
+  protected readonly canToggleStatus = computed(() => can(this.user(), 'catalog.toggleStatus'));
   protected readonly canDelete = computed(() => can(this.user(), 'catalog.delete'));
   protected readonly counts = computed(() => countByCategory(this.products()));
   protected readonly filtered = computed(() =>
@@ -126,17 +131,38 @@ export class CatalogPage {
 
   // ----------------------------------------------------------------- Productos
 
+  protected isToggling(productId: number): boolean {
+    return this.togglingIds().has(productId);
+  }
+
   protected async toggleStatus(product: CatalogProduct): Promise<void> {
-    const estado = product.estado === 'disponible' ? 'no disponible' : 'disponible';
-    this.busyProduct.set(product.id);
+    if (!this.canToggleStatus() || this.togglingIds().has(product.id)) return;
+    const previous = product;
+    const nextEstado = nextProductStatus(product.estado);
+
+    this.statusError.set(undefined);
+    this.replaceProduct({ ...product, estado: nextEstado });
+    this.togglingIds.update((ids) => new Set(ids).add(product.id));
+
     try {
-      const updated = await this.api.updateProduct(product.id, { estado });
-      this.replaceProduct({ ...product, ...updated, categoria: product.categoria });
-      this.toast.success(`"${product.nombre}" quedó ${estado}.`);
+      const updated = await this.api.updateProductStatus(product.id, nextEstado);
+      this.replaceProduct({
+        ...product,
+        ...updated,
+        categoria: updated.categoria ?? product.categoria,
+      });
+      this.toast.success(`"${product.nombre}" quedó ${nextEstado}.`);
     } catch (e) {
-      this.toast.error(errorMessage(e));
+      this.replaceProduct(previous);
+      const message = errorMessage(e);
+      this.statusError.set(message);
+      this.toast.error(message);
     } finally {
-      this.busyProduct.set(undefined);
+      this.togglingIds.update((ids) => {
+        const next = new Set(ids);
+        next.delete(product.id);
+        return next;
+      });
     }
   }
 

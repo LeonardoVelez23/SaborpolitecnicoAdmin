@@ -102,6 +102,7 @@ export function advanceChanges(
   order: Order,
   to: OrderStatus,
   me: { id: number } & RoleSubject,
+  pickupCode?: string,
 ): OrderUpdate {
   const changes: OrderUpdate = { estado: to };
   if (to !== 'cancelado' && order.empleado_id === null && can(me, 'orders.update')) {
@@ -114,7 +115,76 @@ export function advanceChanges(
   ) {
     changes.empleado_preparacion_id = me.id;
   }
+  if (pickupCode !== undefined) {
+    changes.codigo_retiro = pickupCode;
+  }
   return changes;
+}
+
+/** Código de retiro de 4 dígitos exigido al entregar pedidos en línea (RF-98). */
+export const PICKUP_CODE_PATTERN = /^\d{4}$/;
+
+/** Indica si el cambio de estado exige pedir código de retiro al cliente (RF-98). */
+export function requiresPickupCode(
+  order: Pick<Order, 'modalidad'> & Partial<Pick<Order, 'requiere_codigo'>>,
+  to: OrderStatus,
+): boolean {
+  if (to !== 'entregado') return false;
+  return order.requiere_codigo ?? order.modalidad === 'en línea';
+}
+
+/** El código de retiro agotó sus intentos y no se puede volver a probar. */
+export function isPickupCodeLocked(order: Partial<Pick<Order, 'codigo_bloqueado'>>): boolean {
+  return order.codigo_bloqueado === true;
+}
+
+/** Cambios para entregar sin código un pedido bloqueado (solo admin). */
+export function deliverWithoutCodeChanges(
+  order: Order,
+  me: { id: number } & RoleSubject,
+): OrderUpdate {
+  return { ...advanceChanges(order, 'entregado', me), entrega_sin_codigo: true };
+}
+
+/** Conserva solo dígitos del código de retiro, hasta 4 caracteres. */
+export function sanitizePickupCode(raw: string): string {
+  return raw.replace(/\D/g, '').slice(0, 4);
+}
+
+/** Valida que el código de retiro tenga exactamente 4 dígitos. */
+export function validatePickupCode(code: string): string | undefined {
+  return PICKUP_CODE_PATTERN.test(code.trim())
+    ? undefined
+    : 'Ingresa el código de 4 dígitos del cliente.';
+}
+
+/**
+ * Devuelve los pedidos nuevos en estado `'solicitado'` cuyos `id` no estaban en `seenIds` (RF-101).
+ * Si `seenIds` es `null` (primera carga), devuelve vacío para ignorar pedidos ya existentes.
+ */
+export function findNewRequestedOrders(
+  orders: readonly Order[],
+  seenIds: ReadonlySet<number> | null,
+): Order[] {
+  if (seenIds === null) return [];
+  return orders.filter((o) => o.estado === 'solicitado' && !seenIds.has(o.id));
+}
+
+/** Acumula en el conjunto los IDs de los pedidos recibidos. */
+export function mergeSeenOrderIds(
+  previous: ReadonlySet<number> | null,
+  orders: readonly Pick<Order, 'id'>[],
+): Set<number> {
+  const next = new Set(previous ?? []);
+  for (const o of orders) next.add(o.id);
+  return next;
+}
+
+/** Texto del aviso visual cuando llegan pedidos nuevos en `'solicitado'` (RF-101). */
+export function formatNewOrdersNotice(orders: readonly Pick<Order, 'id'>[]): string {
+  if (orders.length === 0) return '';
+  if (orders.length === 1) return `Nuevo pedido #${orders[0].id}`;
+  return `${orders.length} pedidos nuevos (${orders.map((o) => `#${o.id}`).join(', ')})`;
 }
 
 /** Se cobra en caja desde confirmado, nunca cancelado, si no hay pago aprobado o reembolsado (RN-10). */

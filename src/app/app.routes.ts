@@ -1,6 +1,12 @@
 import { Routes } from '@angular/router';
 import { authGuard, guestGuard, homeRedirectGuard, roleGuard } from './core/auth/auth.guards';
-import { ADMIN_ROLES, CLIENTES_ROLES, GESTION, STAFF_ROLES } from './core/auth/roles';
+import {
+  ADMIN_ROLES,
+  CLIENTES_ROLES,
+  GESTION,
+  OPERACION_PEDIDOS_ROLES,
+  STAFF_ROLES,
+} from './core/auth/roles';
 
 export const routes: Routes = [
   {
@@ -78,11 +84,11 @@ export const routes: Routes = [
         title: 'Productos · SaborHub',
         canActivate: [roleGuard],
         data: {
-          roles: GESTION,
+          roles: OPERACION_PEDIDOS_ROLES,
           title: 'Productos y categorías',
           stage: 'A4',
           description:
-            'Catálogo de la sucursal: categorías y productos con precio, stock, estado e imagen_codigo (RF-09 a RF-11).',
+            'Catálogo de la sucursal: categorías y productos con precio, stock, estado e imagen_codigo (RF-09 a RF-11, RF-99).',
         },
         loadComponent: () => import('./features/catalog/catalog-page').then((m) => m.CatalogPage),
       },

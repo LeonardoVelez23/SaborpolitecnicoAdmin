@@ -1,0 +1,86 @@
+<dialog #dialog class="dialog" aria-labelledby="retiro-titulo" (close)="closed.emit()">
+  <form novalidate (submit)="onSubmit($event)">
+    <h2 id="retiro-titulo">Entregar pedido #{{ order().id }}</h2>
+
+    @if (error(); as message) {
+      <p class="banner banner--error" role="alert">{{ message }}</p>
+    }
+
+    @if (locked()) {
+      <p class="pickup-intro">
+        El código de retiro agotó sus intentos.
+        @if (canBypass()) {
+          @if (confirmingBypass()) {
+            Confirma que verificaste el pedido con el cliente.
+          }
+        } @else {
+          Pide a un administrador que entregue este pedido.
+        }
+      </p>
+      <div class="dialog__actions">
+        <button type="button" class="btn btn--ghost" [disabled]="busy()" (click)="close()">
+          Cancelar
+        </button>
+        @if (canBypass()) {
+          @if (confirmingBypass()) {
+            <button
+              type="button"
+              class="btn btn--primary"
+              [disabled]="busy()"
+              [attr.aria-busy]="busy()"
+              (click)="deliverWithoutCode()"
+            >
+              {{ busy() ? 'Entregando…' : 'Confirmo, entregar' }}
+            </button>
+          } @else {
+            <button type="button" class="btn btn--primary" (click)="confirmingBypass.set(true)">
+              Entregar sin código
+            </button>
+          }
+        }
+      </div>
+    } @else {
+      <p class="pickup-intro">
+        Pide al cliente el código de retiro de 4 dígitos que aparece en su aplicación.
+      </p>
+
+      <div class="field">
+        <label for="codigo-retiro">Código de retiro</label>
+        <input
+          #codeInput
+          id="codigo-retiro"
+          class="pickup-input"
+          type="text"
+          inputmode="numeric"
+          autocomplete="one-time-code"
+          placeholder="0000"
+          autofocus
+          [formField]="codeForm.code"
+          (input)="onCodeInput($event)"
+          [attr.aria-invalid]="codeForm.code().touched() && codeForm.code().invalid()"
+          aria-describedby="codigo-retiro-ayuda codigo-retiro-error"
+        />
+        <p id="codigo-retiro-ayuda" class="optional hint">Ingresa los 4 dígitos exactos.</p>
+        @if (codeForm.code().touched() && codeForm.code().invalid()) {
+          <p id="codigo-retiro-error" class="field__error">
+            {{ codeForm.code().errors()[0]?.message }}
+          </p>
+        }
+      </div>
+
+      <div class="dialog__actions">
+        <button type="button" class="btn btn--ghost" [disabled]="busy()" (click)="close()">
+          Cancelar
+        </button>
+        <button
+          type="submit"
+          class="btn btn--primary"
+          [disabled]="busy()"
+          [attr.aria-busy]="busy()"
+        >
+          {{ busy() ? 'Verificando…' : 'Confirmar entrega' }}
+        </button>
+      </div>
+    }
+  </form>
+</dialog>

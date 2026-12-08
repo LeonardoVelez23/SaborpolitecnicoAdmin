@@ -43,15 +43,17 @@
           >
             {{ c.nombre }} <span class="count">{{ counts().get(c.id) ?? 0 }}</span>
           </button>
-          <button
-            type="button"
-            class="icon-button"
-            [attr.aria-label]="'Renombrar ' + c.nombre"
-            [disabled]="busy() === c.id"
-            (click)="startRename(c)"
-          >
-            ✎
-          </button>
+          @if (canManage()) {
+            <button
+              type="button"
+              class="icon-button"
+              [attr.aria-label]="'Renombrar ' + c.nombre"
+              [disabled]="busy() === c.id"
+              (click)="startRename(c)"
+            >
+              ✎
+            </button>
+          }
           @if (canDelete()) {
             <button
               type="button"
@@ -67,22 +69,24 @@
       </li>
     }
   </ul>
-  <form class="new-category" novalidate (submit)="addCategory($event)">
-    <label class="sr-only" for="nueva-categoria">Nueva categoría</label>
-    <input
-      id="nueva-categoria"
-      type="text"
-      placeholder="Nueva categoría"
-      autocomplete="off"
-      [value]="newCategory()"
-      (input)="newCategory.set($any($event.target).value)"
-    />
-    <button
-      type="submit"
-      class="btn btn--ghost"
-      [disabled]="!newCategory().trim() || busy() === 'new'"
-    >
-      Agregar
-    </button>
-  </form>
+  @if (canManage()) {
+    <form class="new-category" novalidate (submit)="addCategory($event)">
+      <label class="sr-only" for="nueva-categoria">Nueva categoría</label>
+      <input
+        id="nueva-categoria"
+        type="text"
+        placeholder="Nueva categoría"
+        autocomplete="off"
+        [value]="newCategory()"
+        (input)="newCategory.set($any($event.target).value)"
+      />
+      <button
+        type="submit"
+        class="btn btn--ghost"
+        [disabled]="!newCategory().trim() || busy() === 'new'"
+      >
+        Agregar
+      </button>
+    </form>
+  }
 </section>

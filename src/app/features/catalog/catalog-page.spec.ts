@@ -11,6 +11,7 @@ import {
   PRODUCT_IMAGE_ACCEPT,
   PRODUCT_IMAGE_MAX_BYTES,
 } from './catalog-rules';
+import { ProductDialog } from './product-dialog';
 
 const API = 'https://api.test/api/v1';
 
@@ -133,15 +134,68 @@ describe('CatalogPage', () => {
     expect(el.querySelectorAll('tbody tr').length).toBe(1);
   });
 
-  it('activa un producto no disponible', async () => {
+  it('cambia disponibilidad con interruptor optimista usando PATCH /productos/:id/estado (RF-99)', async () => {
     const { fixture, el } = await render('cajero');
-    (el.querySelector('[aria-label="Activar Flan"]') as HTMLButtonElement).click();
-    const req = backend.expectOne(`${API}/productos/11`);
-    expect(req.request.method).toBe('PUT');
+    const toggle = el.querySelector<HTMLButtonElement>('[aria-label="Disponible: Flan"]')!;
+    expect(toggle.getAttribute('role')).toBe('switch');
+    expect(toggle.getAttribute('aria-checked')).toBe('false');
+
+    toggle.click();
+    await fixture.whenStable();
+    // Actualización optimista inmediata antes de recibir respuesta del servidor
+    expect(toggle.getAttribute('aria-checked')).toBe('true');
+
+    const req = backend.expectOne(`${API}/productos/11/estado`);
+    expect(req.request.method).toBe('PATCH');
     expect(req.request.body).toEqual({ estado: 'disponible' });
     req.flush({ success: true, data: { ...PRODUCTS[1], estado: 'disponible' } });
     await fixture.whenStable();
-    expect(el.querySelector('[aria-label="Desactivar Flan"]')).not.toBeNull();
+
+    expect(toggle.getAttribute('aria-checked')).toBe('true');
+  });
+
+  it('revierte el interruptor optimista y muestra error cuando falla PATCH /productos/:id/estado', async () => {
+    const { fixture, el } = await render('cajero');
+    const toggle = el.querySelector<HTMLButtonElement>('[aria-label="Disponible: Café Espresso"]')!;
+    expect(toggle.getAttribute('aria-checked')).toBe('true');
+
+    toggle.click();
+    await fixture.whenStable();
+    expect(toggle.getAttribute('aria-checked')).toBe('false');
+
+    const req = backend.expectOne(`${API}/productos/10/estado`);
+    expect(req.request.method).toBe('PATCH');
+    expect(req.request.body).toEqual({ estado: 'no disponible' });
+    req.flush(
+      { success: false, message: 'No se pudo actualizar la disponibilidad' },
+      { status: 500, statusText: 'Error' },
+    );
+    await fixture.whenStable();
+    await new Promise((resolve) => setTimeout(resolve));
+    await fixture.whenStable();
+
+    expect(toggle.getAttribute('aria-checked')).toBe('true');
+    expect(el.querySelector('[role="alert"]')?.textContent?.trim()).toBe(
+      'No se pudo actualizar la disponibilidad',
+    );
+  });
+
+  it('el cocinero ve el interruptor rápido pero no controles de gestión del catálogo', async () => {
+    const { el } = await render('cocinero');
+    expect(el.querySelector('[aria-label="Disponible: Café Espresso"]')).not.toBeNull();
+    expect(button(el, '+ Nuevo producto')).toBeUndefined();
+    expect(el.querySelector('[aria-label="Editar Café Espresso"]')).toBeNull();
+    expect(el.querySelector('[aria-label="Eliminar Café Espresso"]')).toBeNull();
+    expect(el.querySelector('#nueva-categoria')).toBeNull();
+  });
+
+  it('el mesero no ve el interruptor rápido de disponibilidad', async () => {
+    for (const rol of ['mesero'] as const) {
+      TestBed.resetTestingModule();
+      setup();
+      const { el } = await render(rol);
+      expect(el.querySelector('button[role="switch"]')).toBeNull();
+    }
   });
 
   it('crea una categoría en la sucursal propia sin enviar sucursal_id', async () => {
@@ -339,9 +393,15 @@ describe('CatalogPage', () => {
   });
 
   it('quien no tiene permiso catalog.image no ve botones de subir ni quitar foto', async () => {
-    const { fixture, el } = await render('mesero');
-    (el.querySelector('[aria-label="Editar Café Espresso"]') as HTMLButtonElement).click();
+    TestBed.inject(SessionStore).start(
+      fakeJwt(3600),
+      staffUser({ rol: 'mesero', sucursal_id: 1, cargo: 'mesero' }),
+    );
+    const fixture = TestBed.createComponent(ProductDialog);
+    fixture.componentRef.setInput('product', PRODUCTS[0]);
+    fixture.componentRef.setInput('categories', CATEGORIES);
     await fixture.whenStable();
+    const el = fixture.nativeElement as HTMLElement;
 
     expect(el.querySelector('sh-product-photo img.photo__thumb')).not.toBeNull();
     expect(el.querySelector('sh-product-photo input[type="file"]')).toBeNull();

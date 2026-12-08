@@ -7,6 +7,8 @@ export interface BranchOption {
   id: number;
   nombre: string;
   restaurante_id: number;
+  pausada_hasta?: string | null;
+  motivo_pausa?: string | null;
   restaurante?: { id: number; nombre: string } | null;
 }
 

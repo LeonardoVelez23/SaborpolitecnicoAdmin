@@ -94,6 +94,15 @@ export class CatalogApi {
     );
   }
 
+  /** Cambia rápidamente la disponibilidad operativa de un producto (RF-99). */
+  updateProductStatus(id: number, estado: ProductStatus): Promise<CatalogProduct> {
+    return data(
+      this.http.patch<ApiResponse<CatalogProduct>>(`${this.baseUrl}/productos/${id}/estado`, {
+        estado,
+      }),
+    );
+  }
+
   deleteProduct(id: number): Promise<void> {
     return data(this.http.delete<ApiResponse<void>>(`${this.baseUrl}/productos/${id}`));
   }

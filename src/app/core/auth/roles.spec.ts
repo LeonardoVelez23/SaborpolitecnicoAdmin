@@ -80,8 +80,8 @@ describe('roles y menú (RNF-14)', () => {
     }
   });
 
-  it('cocinero solo ve pedidos y mesero ve pedidos y clientes', () => {
-    expect(paths('cocinero')).toEqual(['/pedidos']);
+  it('cocinero ve pedidos y productos, y mesero ve pedidos y clientes', () => {
+    expect(paths('cocinero')).toEqual(['/pedidos', '/productos']);
     expect(paths('mesero')).toEqual(['/pedidos', '/clientes']);
   });
 
@@ -268,6 +268,7 @@ describe('can (tabla declarativa de permisos)', () => {
       'orders.create': ['admin', 'empleado', 'cajero', 'mesero'],
       'orders.update': ['admin', 'empleado', 'cajero', 'cocinero'],
       'orders.deliver': ['admin', 'empleado', 'cajero', 'cocinero', 'mesero'],
+      'orders.deliverWithoutCode': ['admin'],
       'orders.cancel': ['admin', 'empleado', 'cajero'],
       'orders.charge': ['admin', 'empleado', 'cajero'],
       'orders.prepare': ['cocinero'],
@@ -275,6 +276,7 @@ describe('can (tabla declarativa de permisos)', () => {
       'payments.view': ['admin', 'empleado', 'cajero'],
       'catalog.manage': ['admin', 'empleado', 'cajero'],
       'catalog.image': ['admin', 'empleado', 'cajero'],
+      'catalog.toggleStatus': ['admin', 'empleado', 'cajero', 'cocinero'],
       'catalog.delete': ['admin'],
       'tables.manage': ['admin', 'empleado', 'cajero'],
       'tables.delete': ['admin'],
@@ -283,6 +285,7 @@ describe('can (tabla declarativa de permisos)', () => {
       'clients.delete': ['admin'],
       'branches.view': ['admin'],
       'branches.manage': ['admin'],
+      'branches.pause': ['admin', 'empleado', 'cajero', 'cocinero'],
       'restaurants.manage': ['admin'],
       'restaurants.cuisineTags': ['admin'],
       'restaurants.editOwn': [], // solo admin_restaurante (alcance restaurant); se prueba abajo
@@ -325,5 +328,19 @@ describe('restaurants.cuisineTags', () => {
     expect(can({ rol: 'admin', cargo: 'admin_restaurante' }, 'restaurants.cuisineTags')).toBe(true);
     expect(can({ rol: 'admin', cargo: 'admin' }, 'restaurants.cuisineTags')).toBe(false);
     expect(can({ rol: 'cajero', cargo: 'cajero' }, 'restaurants.cuisineTags')).toBe(false);
+  });
+});
+
+describe('catalog.toggleStatus y branches.pause (RF-99, RF-100)', () => {
+  it('permiten admin de sucursal y superiores, empleado, cajero y cocinero; niega mesero', () => {
+    for (const action of ['catalog.toggleStatus', 'branches.pause'] as const) {
+      expect(can({ rol: 'admin', cargo: 'superadmin' }, action)).toBe(true);
+      expect(can({ rol: 'admin', cargo: 'admin_restaurante' }, action)).toBe(true);
+      expect(can({ rol: 'admin', cargo: 'admin' }, action)).toBe(true);
+      expect(can({ rol: 'cajero', cargo: 'cajero' }, action)).toBe(true);
+      expect(can({ rol: 'cocinero', cargo: 'cocinero' }, action)).toBe(true);
+      expect(can({ rol: 'mesero', cargo: 'mesero' }, action)).toBe(false);
+      expect(can({ rol: 'empleado', cargo: 'empleado' }, action)).toBe(true);
+    }
   });
 });
