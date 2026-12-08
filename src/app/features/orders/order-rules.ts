@@ -1,6 +1,7 @@
 import { Action, can, RoleSubject } from '../../core/auth/roles';
 import {
   Order,
+  OrderLine,
   OrderStatus,
   OrderUpdate,
   Payment,
@@ -158,6 +159,52 @@ export function urgency(minutes: number): 'normal' | 'warning' | 'danger' {
   if (minutes >= 40) return 'danger';
   if (minutes >= 20) return 'warning';
   return 'normal';
+}
+
+const PICKUP_ZONE = 'America/Guayaquil';
+
+/** Momento (ms) que ordena un pedido en cola: su hora de retiro o, sin ella, cuándo se creó. */
+export function pickupSortKey(order: Pick<Order, 'hora_retiro' | 'createdAt'>): number {
+  const pickup = order.hora_retiro ? Date.parse(order.hora_retiro) : NaN;
+  if (!Number.isNaN(pickup)) return pickup;
+  const created = Date.parse(order.createdAt);
+  return Number.isNaN(created) ? 0 : created;
+}
+
+/** Orden de la cola de pedidos activos: COALESCE(hora_retiro, creación) ascendente. */
+export function compareByPickup(
+  a: Pick<Order, 'id' | 'hora_retiro' | 'createdAt'>,
+  b: Pick<Order, 'id' | 'hora_retiro' | 'createdAt'>,
+): number {
+  return pickupSortKey(a) - pickupSortKey(b) || a.id - b.id;
+}
+
+/** «Lo antes posible», «Hoy 13:30», «Mañana 09:00» o «lun. 14 dic., 09:00» (hora de Guayaquil). */
+export function formatPickup(pickup: string | null | undefined, now = new Date()): string {
+  const at = pickup ? new Date(pickup) : undefined;
+  if (!at || Number.isNaN(at.getTime())) return 'Lo antes posible';
+  const time = new Intl.DateTimeFormat('es-EC', {
+    timeZone: PICKUP_ZONE,
+    hour: '2-digit',
+    minute: '2-digit',
+    hour12: false,
+  }).format(at);
+  const day = todayIn(PICKUP_ZONE, at);
+  if (day === todayIn(PICKUP_ZONE, now)) return `Hoy ${time}`;
+  if (day === todayIn(PICKUP_ZONE, new Date(now.getTime() + 86_400_000))) return `Mañana ${time}`;
+  const date = new Intl.DateTimeFormat('es-EC', {
+    timeZone: PICKUP_ZONE,
+    weekday: 'short',
+    day: 'numeric',
+    month: 'short',
+  }).format(at);
+  return `${date}, ${time}`;
+}
+
+/** Nota del producto lista para mostrar, o `undefined` si no hay. */
+export function lineNote(line: Pick<OrderLine, 'nota'>): string | undefined {
+  const note = line.nota?.trim();
+  return note ? note : undefined;
 }
 
 export function personName(

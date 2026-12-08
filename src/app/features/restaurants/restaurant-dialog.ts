@@ -10,6 +10,15 @@ import {
   signal,
   viewChild,
 } from '@angular/core';
+import { can } from '../../core/auth/roles';
+import { SessionStore } from '../../core/auth/session-store';
+import {
+  CUISINE_TAGS,
+  CUISINE_TAGS_HELP,
+  cuisineTagsCounter,
+  MAX_CUISINE_TAGS,
+  toggleCuisineTag,
+} from './cuisine-tags-rules';
 import { Restaurant, RestaurantsApi } from './restaurants-api';
 import {
   mapRestaurantServerError,
@@ -41,6 +50,7 @@ const EMPTY_DRAFT: RestaurantDraft = {
 })
 export class RestaurantDialog {
   private readonly api = inject(RestaurantsApi);
+  private readonly session = inject(SessionStore);
   private readonly dialog = viewChild.required<ElementRef<HTMLDialogElement>>('dialog');
 
   /** Restaurante a editar; sin él se crea uno nuevo. */
@@ -59,6 +69,17 @@ export class RestaurantDialog {
   protected readonly maxPhone = MAX_RESTAURANT_PHONE;
   protected readonly maxEmail = MAX_RESTAURANT_EMAIL;
 
+  /** Etiquetas de cocina: solo superadmin y admin de restaurante (`roles.ts`). */
+  protected readonly canEditTags = computed(() =>
+    can(this.session.user(), 'restaurants.cuisineTags'),
+  );
+  protected readonly tagOptions = CUISINE_TAGS;
+  protected readonly tagsHelp = CUISINE_TAGS_HELP;
+  protected readonly maxTags = MAX_CUISINE_TAGS;
+  protected readonly tagsCounter = computed(() =>
+    cuisineTagsCounter(this.draft().etiquetas_cocina ?? []),
+  );
+
   protected readonly isEditing = computed(() => this.restaurant() !== undefined);
 
   constructor() {
@@ -70,7 +91,10 @@ export class RestaurantDialog {
           ruc: existing.ruc ?? '',
           telefono: existing.telefono ?? '',
           correo_electronico: existing.correo_electronico ?? '',
+          ...(this.canEditTags() ? { etiquetas_cocina: existing.etiquetas_cocina ?? [] } : {}),
         });
+      } else if (this.canEditTags()) {
+        this.draft.update((d) => ({ ...d, etiquetas_cocina: [] }));
       }
       const el = this.dialog().nativeElement;
       el.showModal?.();
@@ -84,7 +108,10 @@ export class RestaurantDialog {
     }
   }
 
-  protected setField<K extends RestaurantField>(field: K, value: string): void {
+  protected setField<K extends Exclude<RestaurantField, 'etiquetas_cocina'>>(
+    field: K,
+    value: string,
+  ): void {
     this.draft.update((d) => ({ ...d, [field]: value }));
     if (this.fieldErrors()[field]) {
       this.fieldErrors.update((errs) => {
@@ -92,6 +119,20 @@ export class RestaurantDialog {
         delete next[field];
         return next;
       });
+    }
+  }
+
+  protected hasTag(value: string): boolean {
+    return (this.draft().etiquetas_cocina ?? []).includes(value);
+  }
+
+  protected toggleTag(value: string): void {
+    this.draft.update((d) => ({
+      ...d,
+      etiquetas_cocina: toggleCuisineTag(d.etiquetas_cocina ?? [], value),
+    }));
+    if (this.fieldErrors().etiquetas_cocina) {
+      this.fieldErrors.update(({ etiquetas_cocina: _removed, ...rest }) => rest);
     }
   }
 
@@ -134,12 +175,19 @@ export class RestaurantDialog {
   }
 
   private focusFirstInvalid(errors: RestaurantFieldErrors): void {
-    const order: readonly RestaurantField[] = ['nombre', 'ruc', 'telefono', 'correo_electronico'];
+    const order: readonly RestaurantField[] = [
+      'nombre',
+      'ruc',
+      'telefono',
+      'correo_electronico',
+      'etiquetas_cocina',
+    ];
     const idMap: Record<RestaurantField, string> = {
       nombre: '#r-nombre',
       ruc: '#r-ruc',
       telefono: '#r-telefono',
       correo_electronico: '#r-correo',
+      etiquetas_cocina: '#r-etiquetas input',
     };
     for (const field of order) {
       if (errors[field]) {

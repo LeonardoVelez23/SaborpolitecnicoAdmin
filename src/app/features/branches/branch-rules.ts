@@ -298,3 +298,20 @@ export function googleMapsPlaceUrl(nombre: string, placeId: string): string | nu
     `&query_place_id=${encodeURIComponent(id)}`
   );
 }
+
+/** «4,6 ★ (32 calificaciones)» o «Sin calificaciones». */
+export function formatRating(
+  average: number | null | undefined,
+  total: number | null | undefined,
+): string {
+  const count = total ?? 0;
+  if (average === null || average === undefined || count <= 0) return 'Sin calificaciones';
+  const value = average.toFixed(1).replace('.', ',');
+  return `${value} ★ (${count} ${count === 1 ? 'calificación' : 'calificaciones'})`;
+}
+
+/** «~15 min» o «—» si la sucursal no tiene tiempo estimado. */
+export function formatEstimatedTime(minutes: number | null | undefined): string {
+  if (typeof minutes !== 'number' || !Number.isFinite(minutes) || minutes <= 0) return '—';
+  return `~${Math.round(minutes)} min`;
+}

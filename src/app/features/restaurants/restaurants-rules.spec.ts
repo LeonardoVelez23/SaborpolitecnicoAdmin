@@ -171,3 +171,34 @@ describe('restaurants-rules — validación, payloads y mapeo de errores', () =>
     });
   });
 });
+
+describe('etiquetas de cocina en el borrador', () => {
+  const base: RestaurantDraft = {
+    nombre: 'Sabor',
+    ruc: '',
+    telefono: '',
+    correo_electronico: '',
+  };
+
+  it('valida el máximo de 5 y los valores del catálogo', () => {
+    const six = ['pizza', 'pollo', 'postres', 'bebidas', 'parrilla', 'mariscos'];
+    expect(
+      validateRestaurantDraft({ ...base, etiquetas_cocina: six }).etiquetas_cocina,
+    ).toBeTruthy();
+    expect(
+      validateRestaurantDraft({ ...base, etiquetas_cocina: ['sushi'] }).etiquetas_cocina,
+    ).toBeTruthy();
+    expect(validateRestaurantDraft({ ...base, etiquetas_cocina: ['pizza'] })).toEqual({});
+  });
+
+  it('solo incluye etiquetas en el cuerpo cuando el borrador las trae', () => {
+    expect(toRestaurantUpdateInput(base)).not.toHaveProperty('etiquetas_cocina');
+    expect(toRestaurantUpdateInput({ ...base, etiquetas_cocina: [] }).etiquetas_cocina).toEqual([]);
+    expect(toRestaurantCreateInput({ ...base, etiquetas_cocina: [] })).not.toHaveProperty(
+      'etiquetas_cocina',
+    );
+    expect(
+      toRestaurantCreateInput({ ...base, etiquetas_cocina: ['pizza'] }).etiquetas_cocina,
+    ).toEqual(['pizza']);
+  });
+});

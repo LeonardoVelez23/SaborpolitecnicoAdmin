@@ -108,6 +108,9 @@ export const COCINA_ROLES: readonly StaffRole[] = ['cocinero'];
 /** Alcance de plataforma completa (`superadmin`). */
 export const PLATFORM_SCOPES: readonly AccessScope[] = ['platform'];
 
+/** Alcance de restaurante (`admin_restaurante`). */
+export const RESTAURANT_SCOPES: readonly AccessScope[] = ['restaurant'];
+
 /** Alcances por encima de una sola sucursal (`superadmin` y `admin_restaurante`). */
 export const MULTI_BRANCH_SCOPES: readonly AccessScope[] = ['platform', 'restaurant'];
 
@@ -167,6 +170,8 @@ export const PERMISSIONS = {
   'branches.view': { roles: ADMIN_ROLES },
   'branches.manage': { roles: ADMIN_ROLES, scopes: MULTI_BRANCH_SCOPES },
   'restaurants.manage': { roles: ADMIN_ROLES, scopes: PLATFORM_SCOPES },
+  'restaurants.editOwn': { roles: ADMIN_ROLES, scopes: RESTAURANT_SCOPES },
+  'restaurants.cuisineTags': { roles: ADMIN_ROLES, scopes: MULTI_BRANCH_SCOPES },
 
   // Empleados y perfil (RF-06, RF-07, RF-40, RN-24)
   'employees.manage': { roles: ADMIN_ROLES },
@@ -213,6 +218,12 @@ export const MENU: readonly MenuItem[] = [
     label: 'Restaurantes',
     roles: ADMIN_ROLES,
     permission: 'restaurants.manage',
+  },
+  {
+    path: '/mi-restaurante',
+    label: 'Mi restaurante',
+    roles: ADMIN_ROLES,
+    permission: 'restaurants.editOwn',
   },
   { path: '/sucursales', label: 'Sucursales', roles: ADMIN_ROLES },
   { path: '/usuarios', label: 'Usuarios', roles: ADMIN_ROLES },

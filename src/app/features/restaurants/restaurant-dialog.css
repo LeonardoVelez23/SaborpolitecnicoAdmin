@@ -6,3 +6,52 @@
   color: var(--sh-text-secondary);
   font-size: 0.875rem;
 }
+
+.tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.tag {
+  display: inline-flex;
+  align-items: center;
+  min-height: 2.25rem;
+  padding: 0.25rem 0.75rem;
+  border: 1px solid var(--sh-border-strong);
+  border-radius: 999px;
+  background: var(--sh-bg-secondary);
+  color: var(--sh-text-primary);
+  font-size: 0.875rem;
+  cursor: pointer;
+}
+
+.tag input {
+  position: absolute;
+  opacity: 0;
+  width: 1px;
+  height: 1px;
+}
+
+.tag--on {
+  background: var(--sh-accent);
+  border-color: var(--sh-accent);
+  color: var(--sh-on-accent);
+}
+
+.tag:has(input:focus-visible) {
+  outline: 2px solid var(--sh-highlight);
+  outline-offset: 2px;
+}
+
+.tag:has(input:disabled) {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.tags-counter {
+  margin-left: 0.5rem;
+  color: var(--sh-text-secondary);
+  font-weight: 400;
+  font-size: 0.8125rem;
+}

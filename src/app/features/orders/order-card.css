@@ -143,3 +143,33 @@
   font-size: 0.875rem;
   color: var(--sh-danger);
 }
+
+.card__pickup {
+  margin: 0.125rem 0 0.5rem;
+  font-size: 0.875rem;
+  font-weight: 600;
+  color: var(--sh-text-primary);
+}
+
+.card__pickup-label {
+  font-weight: 500;
+  color: var(--sh-text-secondary);
+}
+
+.card__pickup--asap {
+  font-weight: 500;
+  color: var(--sh-text-secondary);
+}
+
+.line-note {
+  display: block;
+  margin: 0.125rem 0 0.25rem;
+  padding: 0.25rem 0.5rem;
+  border-left: 3px solid var(--sh-warning);
+  border-radius: var(--sh-radius-sm, 4px);
+  background: var(--sh-warning-muted);
+  color: var(--sh-text-primary);
+  font-size: 0.8125rem;
+  font-weight: 500;
+  overflow-wrap: anywhere;
+}

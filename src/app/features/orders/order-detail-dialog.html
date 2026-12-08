@@ -12,6 +12,7 @@
         @if (order().mesa; as mesa) {
           · {{ mesa.nombre }}
         }
+        · Retiro: {{ pickup() }}
       </p>
     </div>
     <span
@@ -82,7 +83,14 @@
         <tbody>
           @for (line of order().detalles; track line.id) {
             <tr>
-              <td>{{ line.producto?.nombre ?? 'Producto #' + line.producto_id }}</td>
+              <td>
+                {{ line.producto?.nombre ?? 'Producto #' + line.producto_id }}
+                @if (note(line); as text) {
+                  <p class="line-note">
+                    <span aria-hidden="true">📝</span> <span class="sr-only">Nota: </span>{{ text }}
+                  </p>
+                }
+              </td>
               <td class="num">{{ line.cantidad }}</td>
               <td class="num">{{ formatMoney(line.precio_unitario) }}</td>
               <td class="num">{{ formatMoney(line.subtotal) }}</td>

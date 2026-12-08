@@ -12,12 +12,20 @@
   </header>
 
   <p class="card__client">{{ clientName() }}</p>
+  <p class="card__pickup" [class.card__pickup--asap]="asap()">
+    <span class="card__pickup-label">Retiro</span> {{ pickup() }}
+  </p>
 
   <ul class="card__lines">
     @for (line of order().detalles; track line.id) {
       <li>
         <span class="qty">{{ line.cantidad }}×</span>
         {{ line.producto?.nombre ?? 'Producto #' + line.producto_id }}
+        @if (note(line); as text) {
+          <p class="line-note">
+            <span aria-hidden="true">📝</span> <span class="sr-only">Nota: </span>{{ text }}
+          </p>
+        }
       </li>
     }
   </ul>

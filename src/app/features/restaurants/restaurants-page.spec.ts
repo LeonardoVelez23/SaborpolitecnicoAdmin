@@ -242,6 +242,7 @@ describe('RestaurantsPage', () => {
       ruc: '1790012345001',
       telefono: null,
       correo_electronico: 'info@sabor.test',
+      etiquetas_cocina: [],
     });
     req.flush({
       success: true,

@@ -31,6 +31,8 @@ export interface OrderLine {
   cantidad: number;
   precio_unitario: number;
   subtotal: number;
+  /** Nota del cliente para este producto (máx. 140) o `null`. */
+  nota?: string | null;
   producto?: { id: number; codigo?: string; nombre: string } | null;
 }
 
@@ -46,6 +48,8 @@ export interface Order {
   empleado_preparacion_id: number | null;
   sucursal_id: number;
   mesa_id?: number | null;
+  /** Hora de retiro programada (ISO) o `null` = «lo antes posible». */
+  hora_retiro?: string | null;
   createdAt: string;
   cliente?: PersonRef | null;
   mesa?: TableRef | null;

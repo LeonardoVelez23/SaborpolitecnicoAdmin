@@ -19,6 +19,8 @@ export interface Restaurant {
   membresia_vence_en?: string | null;
   membresia_estado?: 'sin_fecha' | 'al_dia' | 'por_vencer' | 'vencida';
   membresia_dias_restantes?: number | null;
+  /** Etiquetas de cocina del catálogo (máx. 5). */
+  etiquetas_cocina?: string[];
   sucursales_total?: number;
   createdAt?: string;
   updatedAt?: string;
@@ -29,6 +31,7 @@ export interface RestaurantCreateInput {
   ruc?: string;
   telefono?: string;
   correo_electronico?: string;
+  etiquetas_cocina?: string[];
 }
 
 export interface RestaurantUpdateInput {
@@ -36,6 +39,7 @@ export interface RestaurantUpdateInput {
   ruc?: string | null;
   telefono?: string | null;
   correo_electronico?: string | null;
+  etiquetas_cocina?: string[];
   estado?: RestaurantStatus;
   /** Solo con `estado: 'suspendido'` o con el restaurante ya suspendido (1–500). */
   motivo_suspension?: string;
