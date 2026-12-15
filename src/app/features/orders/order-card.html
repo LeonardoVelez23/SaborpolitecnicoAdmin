@@ -6,6 +6,11 @@
   <header class="card__head">
     <h3 [id]="'pedido-' + order().id">#{{ order().id }}</h3>
     <span class="chip">{{ order().modalidad === 'presencial' ? 'Presencial' : 'En línea' }}</span>
+    @if (delayed()) {
+      <span class="delay-tag" role="status">
+        <span aria-hidden="true">⚠</span> Demorado
+      </span>
+    }
     <span class="card__time" [attr.title]="order().fecha + ' ' + order().hora">{{
       elapsed()
     }}</span>

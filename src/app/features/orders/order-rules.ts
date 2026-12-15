@@ -121,6 +121,13 @@ export function advanceChanges(
   return changes;
 }
 
+/** RF-102: pedido solicitado que el sistema ya avisó como demorado (sin confirmar). */
+export function estaDemorado(
+  order: Pick<Order, 'estado'> & Partial<Pick<Order, 'aviso_demora_en'>>,
+): boolean {
+  return order.estado === 'solicitado' && !!order.aviso_demora_en;
+}
+
 /** Código de retiro de 4 dígitos exigido al entregar pedidos en línea (RF-98). */
 export const PICKUP_CODE_PATTERN = /^\d{4}$/;
 

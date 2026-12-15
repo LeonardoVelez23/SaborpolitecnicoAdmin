@@ -54,6 +54,12 @@
   border: 1px solid var(--sh-danger);
 }
 
+.status-pill--demorado {
+  background: var(--sh-warning-muted);
+  color: var(--sh-warning);
+  border: 1px solid var(--sh-warning);
+}
+
 .detail-meta {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));

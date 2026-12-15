@@ -15,6 +15,7 @@ import {
   requiresPickupCode,
   isPickupCodeLocked,
   deliverWithoutCodeChanges,
+  estaDemorado,
   sanitizePickupCode,
   todayIn,
   urgency,
@@ -256,5 +257,21 @@ describe('detección de pedidos nuevos en solicitado (RF-101)', () => {
     expect(formatNewOrdersNotice([])).toBe('');
     expect(formatNewOrdersNotice([{ id: 12 }])).toBe('Nuevo pedido #12');
     expect(formatNewOrdersNotice([{ id: 12 }, { id: 15 }])).toBe('2 pedidos nuevos (#12, #15)');
+  });
+});
+
+describe('estaDemorado (RF-102)', () => {
+  it('es verdadero solo en solicitado con aviso de demora', () => {
+    expect(
+      estaDemorado(order({ estado: 'solicitado', aviso_demora_en: '2026-11-24T14:10:00Z' })),
+    ).toBe(true);
+  });
+
+  it('es falso sin aviso, con aviso nulo o en otro estado', () => {
+    expect(estaDemorado(order({ estado: 'solicitado' }))).toBe(false);
+    expect(estaDemorado(order({ estado: 'solicitado', aviso_demora_en: null }))).toBe(false);
+    expect(
+      estaDemorado(order({ estado: 'confirmado', aviso_demora_en: '2026-11-24T14:10:00Z' })),
+    ).toBe(false);
   });
 });

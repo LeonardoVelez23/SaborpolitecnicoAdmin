@@ -9,6 +9,7 @@ import {
   viewChild,
 } from '@angular/core';
 import {
+  estaDemorado,
   formatMoney,
   formatPickup,
   lineNote,
@@ -40,6 +41,7 @@ export class OrderDetailDialog {
 
   protected readonly statusLabel = computed(() => ORDER_STATUS_LABELS[this.order().estado]);
   protected readonly pickup = computed(() => formatPickup(this.order().hora_retiro));
+  protected readonly delayed = computed(() => estaDemorado(this.order()));
   protected readonly note = lineNote;
   protected readonly modalityLabel = computed(() =>
     this.order().modalidad === 'presencial' ? 'Presencial' : 'En línea',

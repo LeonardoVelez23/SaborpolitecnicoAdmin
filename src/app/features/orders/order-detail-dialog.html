@@ -30,6 +30,11 @@
       }
       {{ statusLabel() }}
     </span>
+    @if (delayed()) {
+      <span class="status-pill status-pill--demorado" role="status">
+        <span aria-hidden="true">⚠</span> Demorado
+      </span>
+    }
   </header>
 
   @if (order().estado === 'cancelado') {

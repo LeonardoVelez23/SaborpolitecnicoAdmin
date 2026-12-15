@@ -43,6 +43,16 @@
   color: var(--sh-danger);
 }
 
+.delay-tag {
+  padding: 0.125rem 0.5rem;
+  border-radius: 999px;
+  background: var(--sh-warning-muted);
+  border: 1px solid var(--sh-warning);
+  color: var(--sh-warning);
+  font-size: 0.75rem;
+  font-weight: 700;
+}
+
 .chip {
   padding: 0.125rem 0.5rem;
   border-radius: 999px;
