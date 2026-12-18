@@ -166,3 +166,40 @@ export function sortByMembership(list: readonly Restaurant[]): Restaurant[] {
     return cmp !== 0 ? cmp : a.id - b.id;
   });
 }
+
+export type RenewalOutcome =
+  | { readonly kind: 'reactivated' }
+  | { readonly kind: 'still_suspended'; readonly reason: string }
+  | { readonly kind: 'plain' };
+
+/** Compara el estado antes y después de renovar o cambiar el vencimiento. */
+export function renewalOutcome(
+  before: Pick<Restaurant, 'estado'> | undefined,
+  after: Pick<Restaurant, 'estado' | 'motivo_suspension'>,
+): RenewalOutcome {
+  if (before?.estado === 'suspendido' && after.estado === 'activo') return { kind: 'reactivated' };
+  if (after.estado === 'suspendido') {
+    return {
+      kind: 'still_suspended',
+      reason: after.motivo_suspension?.trim() || 'sin motivo registrado',
+    };
+  }
+  return { kind: 'plain' };
+}
+
+/** Aviso del diálogo de renovar según quién suspendió; `undefined` si está activo. */
+export function renewalSuspensionNote(
+  r: Pick<Restaurant, 'estado' | 'suspension_origen'>,
+): string | undefined {
+  if (r.estado !== 'suspendido') return undefined;
+  return r.suspension_origen === 'membresia'
+    ? 'Al renovar se reactivará automáticamente.'
+    : 'Está suspendido por otro motivo: renovar no lo reactiva.';
+}
+
+/** Texto corto de la columna Estado cuando la suspensión fue automática. */
+export function isAutomaticSuspension(
+  r: Pick<Restaurant, 'estado' | 'suspension_origen'>,
+): boolean {
+  return r.estado === 'suspendido' && r.suspension_origen === 'membresia';
+}

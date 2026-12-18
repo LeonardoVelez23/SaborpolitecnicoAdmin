@@ -17,6 +17,10 @@
       }
     </p>
 
+    @if (suspensionNote(); as note) {
+      <p class="banner banner--info" id="renovar-suspension">{{ note }}</p>
+    }
+
     <div class="field">
       <label for="renovar-meses">Periodo</label>
       <select

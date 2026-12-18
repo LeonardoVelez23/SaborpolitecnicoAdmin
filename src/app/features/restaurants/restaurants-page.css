@@ -277,3 +277,16 @@ th {
   border-color: var(--sh-accent);
   box-shadow: inset 0 0 0 1px var(--sh-accent);
 }
+
+.renewal-notice {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+
+.renewal-notice__actions {
+  display: flex;
+  gap: 0.5rem;
+}

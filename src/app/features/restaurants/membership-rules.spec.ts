@@ -1,9 +1,12 @@
 import {
   addMonths,
   formatMembershipDate,
+  isAutomaticSuspension,
   matchesMembershipFilter,
   membershipChip,
   renewalDate,
+  renewalOutcome,
+  renewalSuspensionNote,
   sortByMembership,
   summarizeMembership,
   todayInEcuador,
@@ -99,5 +102,36 @@ describe('membership-rules', () => {
     ]);
     expect(list.filter((x) => matchesMembershipFilter(x, 'todas'))).toHaveLength(4);
     expect(summarizeMembership(list)).toEqual({ vencidas: 1, porVencer: 1, suspendidos: 1 });
+  });
+});
+
+describe('renovación y suspensión', () => {
+  it('renewalOutcome compara antes y después', () => {
+    expect(renewalOutcome({ estado: 'suspendido' }, { estado: 'activo' })).toEqual({
+      kind: 'reactivated',
+    });
+    expect(
+      renewalOutcome(
+        { estado: 'suspendido' },
+        { estado: 'suspendido', motivo_suspension: 'Pago pendiente' },
+      ),
+    ).toEqual({ kind: 'still_suspended', reason: 'Pago pendiente' });
+    expect(renewalOutcome({ estado: 'activo' }, { estado: 'activo' })).toEqual({ kind: 'plain' });
+  });
+
+  it('renewalSuspensionNote y suspensión automática', () => {
+    expect(renewalSuspensionNote({ estado: 'activo' })).toBeUndefined();
+    expect(renewalSuspensionNote({ estado: 'suspendido', suspension_origen: 'membresia' })).toBe(
+      'Al renovar se reactivará automáticamente.',
+    );
+    expect(renewalSuspensionNote({ estado: 'suspendido', suspension_origen: 'manual' })).toBe(
+      'Está suspendido por otro motivo: renovar no lo reactiva.',
+    );
+    expect(isAutomaticSuspension({ estado: 'suspendido', suspension_origen: 'membresia' })).toBe(
+      true,
+    );
+    expect(isAutomaticSuspension({ estado: 'suspendido', suspension_origen: 'manual' })).toBe(
+      false,
+    );
   });
 });

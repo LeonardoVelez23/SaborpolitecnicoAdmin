@@ -5,6 +5,9 @@ import { API_BASE_URL, ApiResponse } from '../../core/api/api';
 
 export type RestaurantStatus = 'activo' | 'suspendido';
 
+/** Quién suspendió: una persona (`manual`) o el sistema por membresía vencida. */
+export type SuspensionOrigin = 'manual' | 'membresia';
+
 /** Restaurante según el contrato OpenAPI (`GET /restaurantes`, `/restaurantes/{id}`). */
 export interface Restaurant {
   id: number;
@@ -15,6 +18,7 @@ export interface Restaurant {
   estado: RestaurantStatus;
   motivo_suspension?: string | null;
   suspendido_en?: string | null;
+  suspension_origen?: SuspensionOrigin | null;
   /** Membresía (SaaS): fecha 'YYYY-MM-DD' de vencimiento y estado calculado por el servidor. */
   membresia_vence_en?: string | null;
   membresia_estado?: 'sin_fecha' | 'al_dia' | 'por_vencer' | 'vencida';
@@ -83,7 +87,7 @@ export class RestaurantsApi {
     );
   }
 
-  /** Renueva la membresía N meses (solo superadmin); no reactiva el restaurante. */
+  /** Renueva la membresía N meses (solo superadmin); el servidor lo reactiva solo si la suspensión era por membresía. */
   renew(id: number, meses: number): Promise<Restaurant> {
     return data(
       this.http.post<ApiResponse<Restaurant>>(

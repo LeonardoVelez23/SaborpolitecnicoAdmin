@@ -28,7 +28,9 @@ import {
   formatMembershipDate,
   MEMBERSHIP_FILTERS,
   MembershipFilter,
+  isAutomaticSuspension,
   membershipChip,
+  renewalOutcome,
   summarizeMembership,
 } from './membership-rules';
 import {
@@ -86,6 +88,10 @@ export class RestaurantsPage {
   protected readonly renewing = signal<Restaurant | undefined>(undefined);
   protected readonly editingExpiry = signal<Restaurant | undefined>(undefined);
   protected readonly chip = membershipChip;
+  protected readonly isAutomatic = isAutomaticSuspension;
+  protected readonly renewalNotice = signal<{ restaurant: Restaurant; reason: string } | undefined>(
+    undefined,
+  );
   protected readonly formatMembershipDate = formatMembershipDate;
   protected readonly statusLabels = RESTAURANT_STATUS_LABELS;
   protected readonly adminRestauranteCargo = CARGO_ADMIN_RESTAURANTE;
@@ -195,15 +201,30 @@ export class RestaurantsPage {
   }
 
   protected onMembershipUpdated(updated: Restaurant): void {
+    const before = this.restaurants().find((r) => r.id === updated.id);
     this.restaurants.update((list) =>
       sortRestaurants(list.map((r) => (r.id === updated.id ? updated : r))),
     );
+    const outcome = renewalOutcome(before, updated);
+    if (outcome.kind === 'reactivated') {
+      this.renewalNotice.set(undefined);
+      this.toast.success('Membresía renovada y restaurante reactivado');
+      return;
+    }
+    if (outcome.kind === 'still_suspended') {
+      this.renewalNotice.set({ restaurant: updated, reason: outcome.reason });
+      return;
+    }
     const when = formatMembershipDate(updated.membresia_vence_en);
     this.toast.success(
       when
         ? `Membresía de "${updated.nombre}" vigente hasta el ${when}.`
         : `Se quitó el vencimiento de "${updated.nombre}".`,
     );
+  }
+
+  protected dismissRenewalNotice(): void {
+    this.renewalNotice.set(undefined);
   }
 
   protected openAddBranch(restaurant: Restaurant, trigger?: EventTarget | null): void {
@@ -232,6 +253,7 @@ export class RestaurantsPage {
   }
 
   protected onStatusUpdated(updated: Restaurant): void {
+    this.renewalNotice.set(undefined);
     this.restaurants.update((list) =>
       sortRestaurants(list.map((r) => (r.id === updated.id ? updated : r))),
     );

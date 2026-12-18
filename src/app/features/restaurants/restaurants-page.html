@@ -10,6 +10,27 @@
     </div>
   }
 
+  @if (renewalNotice(); as notice) {
+    <div class="banner banner--info renewal-notice" role="status">
+      <span>
+        Membresía renovada. El restaurante «{{ notice.restaurant.nombre }}» sigue suspendido por:
+        {{ notice.reason }}
+      </span>
+      <span class="renewal-notice__actions">
+        <button
+          type="button"
+          class="btn btn--primary"
+          (click)="openStatusDialog(notice.restaurant, $event.target)"
+        >
+          Reactivar ahora
+        </button>
+        <button type="button" class="btn btn--ghost" (click)="dismissRenewalNotice()">
+          Cerrar aviso
+        </button>
+      </span>
+    </div>
+  }
+
   <section class="panel filters-panel" aria-label="Filtros de restaurantes">
     <div class="panel__head">
       <div>
@@ -172,6 +193,9 @@
                       {{ statusLabels[r.estado] }}
                     </span>
                     @if (r.estado === 'suspendido') {
+                      @if (isAutomatic(r)) {
+                        <span class="meta">Automática · suspendido por membresía vencida</span>
+                      }
                       @if (r.motivo_suspension) {
                         <span class="meta">Motivo: {{ r.motivo_suspension }}</span>
                       }
