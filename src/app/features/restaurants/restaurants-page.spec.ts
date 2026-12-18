@@ -159,6 +159,30 @@ describe('RestaurantsPage', () => {
     expect(el.querySelector('tbody')?.textContent).toContain('Café Central');
   });
 
+  it('las acciones de cada fila son íconos con nombre accesible y descripción al pasar el mouse', async () => {
+    const { el } = await render();
+
+    const [suspended, active] = Array.from(el.querySelectorAll('tbody tr'));
+    const tips = (row: Element) =>
+      Array.from(row.querySelectorAll<HTMLButtonElement>('.actions button')).map((b) => {
+        expect(b.getAttribute('aria-label')).toBeTruthy();
+        expect(b.querySelector('sh-icon')).not.toBeNull();
+        expect(b.textContent?.trim()).toBe('');
+        return b.dataset['tooltip'];
+      });
+
+    expect(tips(active)).toEqual([
+      'Renovar membresía',
+      'Cambiar vencimiento',
+      'Agregar sucursal',
+      'Crear administrador',
+      'Editar datos',
+      'Suspender restaurante',
+    ]);
+    expect(tips(suspended)).toContain('Editar motivo de suspensión');
+    expect(tips(suspended).at(-1)).toBe('Reactivar restaurante');
+  });
+
   it('crea un restaurante, muestra error 400/409 junto al campo RUC y actualiza la lista', async () => {
     const { fixture, el } = await render();
     const toast = vi.spyOn(TestBed.inject(ToastService), 'success');

@@ -13,6 +13,7 @@ import { can, CARGO_ADMIN_RESTAURANTE } from '../../core/auth/roles';
 import { SessionStore } from '../../core/auth/session-store';
 import { formatSuspensionDate } from '../../core/restaurant-status/restaurant-status-rules';
 import { ToastService } from '../../core/ui/toast.service';
+import { Icon } from '../../shared/icon/icon';
 import { BranchDialog } from '../branches/branch-dialog';
 import { BranchesApi, ManagedBranch } from '../branches/branches-api';
 import { EmployeeDialog } from '../users/employee-dialog';
@@ -45,6 +46,7 @@ import {
 @Component({
   selector: 'sh-restaurants-page',
   imports: [
+    Icon,
     RestaurantDialog,
     RestaurantStatusDialog,
     RestaurantRenewDialog,
