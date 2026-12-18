@@ -1,15 +1,23 @@
 import {
   BranchDraft,
   draftToSchedule,
+  formatBranchPauseLabel,
   formatCoordinates,
+  formatOrdersPausedNotice,
+  formatPauseTime,
+  googleMapsPlaceUrl,
+  isBranchPaused,
+  isValidPauseMinutes,
   parseCoordinatePair,
+  PAUSE_REASON_MAX_LENGTH,
   scheduleToDraft,
   toBranchCreate,
   toBranchUpdate,
   toCoordinatePayload,
-  googleMapsPlaceUrl,
   validateCoordinatePair,
   validateGooglePlaceId,
+  validatePauseInput,
+  validatePauseReason,
   validateScheduleDraft,
 } from './branch-rules';
 
@@ -257,5 +265,47 @@ describe('formatEstimatedTime', () => {
     expect(formatEstimatedTime(null)).toBe('—');
     expect(formatEstimatedTime(undefined)).toBe('—');
     expect(formatEstimatedTime(0)).toBe('—');
+  });
+});
+
+describe('branch-rules: pausa de pedidos (RF-100)', () => {
+  const now = Date.parse('2026-12-08T18:00:00Z'); // 13:00 en America/Guayaquil
+
+  it('valida duraciones permitidas (10, 20, 30, 60) y motivo opcional <= 80', () => {
+    for (const mins of [10, 20, 30, 60]) {
+      expect(isValidPauseMinutes(mins)).toBe(true);
+      expect(validatePauseInput(mins, '')).toEqual({});
+    }
+    expect(isValidPauseMinutes(15)).toBe(false);
+    expect(isValidPauseMinutes(0)).toBe(false);
+    expect(isValidPauseMinutes(null)).toBe(false);
+
+    expect(validatePauseReason('a'.repeat(PAUSE_REASON_MAX_LENGTH))).toBeUndefined();
+    expect(validatePauseReason('a'.repeat(PAUSE_REASON_MAX_LENGTH + 1))).toContain('80');
+    expect(validatePauseInput(15, 'a'.repeat(81))).toEqual({
+      minutos: expect.stringContaining('10, 20, 30 o 60'),
+      motivo: expect.stringContaining('80'),
+    });
+  });
+
+  it('trata pausas vencidas o vacías como no pausadas', () => {
+    expect(isBranchPaused(null, now)).toBe(false);
+    expect(isBranchPaused(undefined, now)).toBe(false);
+    expect(isBranchPaused('2026-12-08T17:59:59Z', now)).toBe(false);
+    expect(isBranchPaused('2026-12-08T18:00:00Z', now)).toBe(false);
+    expect(isBranchPaused('2026-12-08T18:30:00Z', now)).toBe(true);
+  });
+
+  it('formatea la hora en America/Guayaquil (es-EC) para tablero y tabla de sucursales', () => {
+    expect(formatPauseTime('2026-12-08T18:30:00Z', now)).toBe('13:30');
+    expect(formatBranchPauseLabel('2026-12-08T18:30:00Z', now)).toBe('Pausada hasta 13:30');
+    expect(formatOrdersPausedNotice('2026-12-08T18:30:00Z', now)).toBe(
+      'Pedidos pausados hasta 13:30',
+    );
+
+    // 05:15Z equivale a 00:15 en Guayaquil (UTC-5)
+    expect(formatPauseTime('2026-12-09T05:15:00Z', now)).toBe('00:15');
+    expect(formatBranchPauseLabel('2026-12-08T17:00:00Z', now)).toBeNull();
+    expect(formatOrdersPausedNotice(null, now)).toBeNull();
   });
 });

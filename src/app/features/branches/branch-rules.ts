@@ -1,4 +1,11 @@
-import { BranchCreateInput, BranchUpdateInput, DayKey, Schedule, TimeRange } from './branches-api';
+import {
+  BranchCreateInput,
+  BranchUpdateInput,
+  DayKey,
+  PauseMinutes,
+  Schedule,
+  TimeRange,
+} from './branches-api';
 
 /** Reglas puras de sucursales: coordenadas y horario (RF-36). */
 
@@ -314,4 +321,80 @@ export function formatRating(
 export function formatEstimatedTime(minutes: number | null | undefined): string {
   if (typeof minutes !== 'number' || !Number.isFinite(minutes) || minutes <= 0) return '—';
   return `~${Math.round(minutes)} min`;
+}
+
+// ------------------------------------------------ Pausa de pedidos (RF-100)
+
+export const PAUSE_DURATIONS: readonly PauseMinutes[] = [10, 20, 30, 60];
+export const PAUSE_REASON_MAX_LENGTH = 80;
+const PAUSE_TIME_ZONE = 'America/Guayaquil';
+
+export interface PauseValidationErrors {
+  minutos?: string;
+  motivo?: string;
+}
+
+/** Verifica si la duración corresponde a una opción admitida (10, 20, 30 o 60 min). */
+export function isValidPauseMinutes(value: unknown): value is PauseMinutes {
+  return typeof value === 'number' && (PAUSE_DURATIONS as readonly number[]).includes(value);
+}
+
+/** Valida el motivo opcional de la pausa (máximo 80 caracteres). */
+export function validatePauseReason(raw: string): string | undefined {
+  return raw.trim().length > PAUSE_REASON_MAX_LENGTH
+    ? `El motivo no puede superar los ${PAUSE_REASON_MAX_LENGTH} caracteres.`
+    : undefined;
+}
+
+/** Valida duración y motivo antes de pausar pedidos de una sucursal (RF-100). */
+export function validatePauseInput(minutos: unknown, motivo: string): PauseValidationErrors {
+  const errors: PauseValidationErrors = {};
+  if (!isValidPauseMinutes(minutos)) {
+    errors.minutos = 'Elige una duración de 10, 20, 30 o 60 minutos.';
+  }
+  const reasonError = validatePauseReason(motivo);
+  if (reasonError) errors.motivo = reasonError;
+  return errors;
+}
+
+/** Indica si `pausada_hasta` representa una pausa vigente respecto a `now` (ms). */
+export function isBranchPaused(
+  pausadaHasta: string | null | undefined,
+  now = Date.now(),
+): boolean {
+  if (!pausadaHasta) return false;
+  const until = Date.parse(pausadaHasta);
+  return Number.isFinite(until) && until > now;
+}
+
+/** Hora `HH:MM` (America/Guayaquil, es-EC) de una pausa vigente, o `null` si ya venció o no existe. */
+export function formatPauseTime(
+  pausadaHasta: string | null | undefined,
+  now = Date.now(),
+): string | null {
+  if (!isBranchPaused(pausadaHasta, now)) return null;
+  return new Intl.DateTimeFormat('es-EC', {
+    timeZone: PAUSE_TIME_ZONE,
+    hour: '2-digit',
+    minute: '2-digit',
+    hourCycle: 'h23',
+  }).format(new Date(pausadaHasta!));
+}
+
+/** Etiqueta para la tabla de sucursales: «Pausada hasta HH:MM» o `null` si no aplica. */
+export function formatBranchPauseLabel(
+  pausadaHasta: string | null | undefined,
+  now = Date.now(),
+): string | null {
+  const time = formatPauseTime(pausadaHasta, now);
+  return time ? `Pausada hasta ${time}` : null;
+}
+
+/** Aviso para el tablero de pedidos: «Pedidos pausados hasta HH:MM» o `null` si no aplica. */
+export function formatOrdersPausedNotice(
+  pausadaHasta: string | null | undefined,
+  now = Date.now(),
+): string | null {
+  const time = formatPauseTime(pausadaHasta, now);
+  return time ? `Pedidos pausados hasta ${time}` : null;
 }

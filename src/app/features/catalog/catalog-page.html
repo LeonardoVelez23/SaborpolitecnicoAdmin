@@ -37,6 +37,7 @@
         [selectedId]="categoryId()"
         [counts]="counts()"
         [totalProducts]="products().length"
+        [canManage]="canManage()"
         [canDelete]="canDelete()"
         [sucursalId]="branch.creationBranch()"
         (selected)="categoryId.set($event)"
@@ -48,17 +49,22 @@
       <section class="panel products" aria-labelledby="productos-titulo">
         <div class="products__head">
           <h2 id="productos-titulo">Productos</h2>
-          <button
-            type="button"
-            class="btn btn--primary"
-            [disabled]="!categories().length"
-            (click)="creating.set(true)"
-          >
-            + Nuevo producto
-          </button>
+          @if (canManage()) {
+            <button
+              type="button"
+              class="btn btn--primary"
+              [disabled]="!categories().length"
+              (click)="creating.set(true)"
+            >
+              + Nuevo producto
+            </button>
+          }
         </div>
-        @if (!categories().length) {
+        @if (canManage() && !categories().length) {
           <p class="banner banner--info">Crea una categoría antes de agregar productos.</p>
+        }
+        @if (statusError(); as message) {
+          <p class="banner banner--error" role="alert">{{ message }}</p>
         }
 
         <div class="filters">
@@ -96,13 +102,15 @@
                   <th scope="col">Categoría</th>
                   <th scope="col" class="num">Precio</th>
                   <th scope="col" class="num">Stock</th>
-                  <th scope="col">Estado</th>
-                  <th scope="col"><span class="sr-only">Acciones</span></th>
+                  <th scope="col">Disponible</th>
+                  @if (canManage() || canDelete()) {
+                    <th scope="col"><span class="sr-only">Acciones</span></th>
+                  }
                 </tr>
               </thead>
               <tbody>
                 @for (p of filtered(); track p.id) {
-                  <tr [attr.aria-busy]="busyProduct() === p.id">
+                  <tr [attr.aria-busy]="busyProduct() === p.id || isToggling(p.id)">
                     <td class="photo-cell">
                       @if (p.imagen_url) {
                         <img
@@ -132,63 +140,76 @@
                       </span>
                     </td>
                     <td>
-                      <span
-                        [class]="p.estado === 'disponible' ? 'badge badge--on' : 'badge badge--off'"
-                      >
-                        {{ p.estado === 'disponible' ? 'Disponible' : 'No disponible' }}
-                      </span>
-                    </td>
-                    <td class="actions">
-                      @if (confirmingProduct() === p.id) {
-                        <span class="confirm" role="alert">¿Eliminar?</span>
+                      @if (canToggleStatus()) {
                         <button
                           type="button"
-                          class="link-button link-button--danger"
-                          (click)="deleteProduct(p)"
-                        >
-                          Sí
-                        </button>
-                        <button
-                          type="button"
-                          class="link-button"
-                          (click)="confirmingProduct.set(undefined)"
-                        >
-                          No
-                        </button>
-                      } @else {
-                        <button
-                          type="button"
-                          class="link-button"
-                          [attr.aria-label]="'Editar ' + p.nombre"
-                          [disabled]="busyProduct() === p.id"
-                          (click)="editing.set(p)"
-                        >
-                          Editar
-                        </button>
-                        <button
-                          type="button"
-                          class="link-button"
-                          [attr.aria-label]="
-                            (p.estado === 'disponible' ? 'Desactivar ' : 'Activar ') + p.nombre
-                          "
-                          [disabled]="busyProduct() === p.id"
+                          role="switch"
+                          class="switch"
+                          [class.switch--on]="p.estado === 'disponible'"
+                          [attr.aria-checked]="p.estado === 'disponible'"
+                          [attr.aria-label]="'Disponible: ' + p.nombre"
+                          [disabled]="busyProduct() === p.id || isToggling(p.id)"
                           (click)="toggleStatus(p)"
                         >
-                          {{ p.estado === 'disponible' ? 'Desactivar' : 'Activar' }}
+                          <span class="switch__track" aria-hidden="true">
+                            <span class="switch__thumb"></span>
+                          </span>
+                          <span class="switch__label">
+                            {{ p.estado === 'disponible' ? 'Disponible' : 'No disponible' }}
+                          </span>
                         </button>
-                        @if (canDelete()) {
+                      } @else {
+                        <span
+                          [class]="p.estado === 'disponible' ? 'badge badge--on' : 'badge badge--off'"
+                        >
+                          {{ p.estado === 'disponible' ? 'Disponible' : 'No disponible' }}
+                        </span>
+                      }
+                    </td>
+                    @if (canManage() || canDelete()) {
+                      <td class="actions">
+                        @if (confirmingProduct() === p.id) {
+                          <span class="confirm" role="alert">¿Eliminar?</span>
                           <button
                             type="button"
                             class="link-button link-button--danger"
-                            [attr.aria-label]="'Eliminar ' + p.nombre"
-                            [disabled]="busyProduct() === p.id"
-                            (click)="confirmingProduct.set(p.id)"
+                            (click)="deleteProduct(p)"
                           >
-                            Eliminar
+                            Sí
                           </button>
+                          <button
+                            type="button"
+                            class="link-button"
+                            (click)="confirmingProduct.set(undefined)"
+                          >
+                            No
+                          </button>
+                        } @else {
+                          @if (canManage()) {
+                            <button
+                              type="button"
+                              class="link-button"
+                              [attr.aria-label]="'Editar ' + p.nombre"
+                              [disabled]="busyProduct() === p.id"
+                              (click)="editing.set(p)"
+                            >
+                              Editar
+                            </button>
+                          }
+                          @if (canDelete()) {
+                            <button
+                              type="button"
+                              class="link-button link-button--danger"
+                              [attr.aria-label]="'Eliminar ' + p.nombre"
+                              [disabled]="busyProduct() === p.id"
+                              (click)="confirmingProduct.set(p.id)"
+                            >
+                              Eliminar
+                            </button>
+                          }
                         }
-                      }
-                    </td>
+                      </td>
+                    }
                   </tr>
                 }
               </tbody>

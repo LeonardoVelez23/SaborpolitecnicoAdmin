@@ -84,9 +84,21 @@ th {
   color: var(--sh-success);
 }
 
+.status-badges {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.25rem;
+}
+
 .badge--off {
   background: var(--sh-bg-tertiary);
   color: var(--sh-text-secondary);
+}
+
+.badge--paused {
+  background: var(--sh-warning-muted);
+  color: var(--sh-warning);
 }
 
 .actions {

@@ -6,6 +6,7 @@ import {
   formatElapsed,
   formatMoney,
   formatPickup,
+  estaDemorado,
   isFinal,
   isOrderChargeable,
   lineNote,
@@ -47,6 +48,7 @@ export class OrderCard {
   protected readonly pickup = computed(() =>
     formatPickup(this.order().hora_retiro, new Date(this.now())),
   );
+  protected readonly delayed = computed(() => estaDemorado(this.order()));
   protected readonly asap = computed(() => !this.order().hora_retiro);
   protected readonly note = lineNote;
   protected readonly clientName = computed(

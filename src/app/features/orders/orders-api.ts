@@ -50,6 +50,12 @@ export interface Order {
   mesa_id?: number | null;
   /** Hora de retiro programada (ISO) o `null` = «lo antes posible». */
   hora_retiro?: string | null;
+  /** Momento en que el sistema avisó que el pedido lleva demasiado sin confirmar (RF-102). */
+  aviso_demora_en?: string | null;
+  /** Pedido en línea que exige código de retiro al entregar (RF-98). */
+  requiere_codigo?: boolean;
+  /** El código agotó los 5 intentos: solo un admin entrega sin código. */
+  codigo_bloqueado?: boolean;
   createdAt: string;
   cliente?: PersonRef | null;
   mesa?: TableRef | null;
@@ -89,6 +95,10 @@ export interface OrderUpdate {
   estado?: OrderStatus;
   empleado_id?: number | null;
   empleado_preparacion_id?: number | null;
+  /** Código de retiro de 4 dígitos requerido al entregar pedidos en línea (RF-98). */
+  codigo_retiro?: string;
+  /** Entrega sin código de un pedido bloqueado; solo admin. */
+  entrega_sin_codigo?: boolean;
 }
 
 export interface PaymentInput {

@@ -10,6 +10,27 @@
     </div>
   }
 
+  @if (renewalNotice(); as notice) {
+    <div class="banner banner--info renewal-notice" role="status">
+      <span>
+        Membresía renovada. El restaurante «{{ notice.restaurant.nombre }}» sigue suspendido por:
+        {{ notice.reason }}
+      </span>
+      <span class="renewal-notice__actions">
+        <button
+          type="button"
+          class="btn btn--primary"
+          (click)="openStatusDialog(notice.restaurant, $event.target)"
+        >
+          Reactivar ahora
+        </button>
+        <button type="button" class="btn btn--ghost" (click)="dismissRenewalNotice()">
+          Cerrar aviso
+        </button>
+      </span>
+    </div>
+  }
+
   <section class="panel filters-panel" aria-label="Filtros de restaurantes">
     <div class="panel__head">
       <div>
@@ -172,6 +193,9 @@
                       {{ statusLabels[r.estado] }}
                     </span>
                     @if (r.estado === 'suspendido') {
+                      @if (isAutomatic(r)) {
+                        <span class="meta">Automática · suspendido por membresía vencida</span>
+                      }
                       @if (r.motivo_suspension) {
                         <span class="meta">Motivo: {{ r.motivo_suspension }}</span>
                       }
@@ -196,77 +220,88 @@
                     }
                   </td>
                   <td class="actions">
-                    <button
-                      type="button"
-                      class="link-button action-btn"
-                      [attr.data-restaurant-action]="'renew-' + r.id"
-                      [attr.aria-label]="'Renovar membresía de ' + r.nombre"
-                      (click)="openRenew(r, $event.currentTarget)"
-                    >
-                      Renovar
-                    </button>
-                    <button
-                      type="button"
-                      class="link-button action-btn"
-                      [attr.data-restaurant-action]="'expiry-' + r.id"
-                      [attr.aria-label]="'Cambiar vencimiento de ' + r.nombre"
-                      (click)="openExpiry(r, $event.currentTarget)"
-                    >
-                      Cambiar vencimiento
-                    </button>
-                    <button
-                      type="button"
-                      class="link-button action-btn"
-                      [attr.data-restaurant-action]="'branch-' + r.id"
-                      [attr.aria-label]="'Agregar sucursal en ' + r.nombre"
-                      (click)="openAddBranch(r, $event.currentTarget)"
-                    >
-                      Agregar sucursal
-                    </button>
-                    <button
-                      type="button"
-                      class="link-button action-btn"
-                      [attr.data-restaurant-action]="'admin-' + r.id"
-                      [attr.aria-label]="'Crear administrador para ' + r.nombre"
-                      (click)="openCreateAdmin(r, $event.currentTarget)"
-                    >
-                      Crear administrador
-                    </button>
-                    <button
-                      type="button"
-                      class="link-button action-btn"
-                      [attr.data-restaurant-action]="'edit-' + r.id"
-                      [attr.aria-label]="'Editar ' + r.nombre"
-                      (click)="openEdit(r, $event.currentTarget)"
-                    >
-                      Editar
-                    </button>
-                    @if (r.estado === 'suspendido') {
+                    <div class="actions__group">
                       <button
                         type="button"
-                        class="link-button action-btn"
-                        [attr.data-restaurant-action]="'reason-' + r.id"
-                        [attr.aria-label]="'Editar motivo de suspensión de ' + r.nombre"
-                        (click)="openEditReason(r, $event.currentTarget)"
+                        class="icon-action"
+                        data-tooltip="Renovar membresía"
+                        [attr.data-restaurant-action]="'renew-' + r.id"
+                        [attr.aria-label]="'Renovar membresía de ' + r.nombre"
+                        (click)="openRenew(r, $event.currentTarget)"
                       >
-                        Editar motivo
+                        <sh-icon name="renew" />
                       </button>
-                    }
-                    <button
-                      type="button"
-                      [class]="
-                        r.estado === 'activo'
-                          ? 'link-button link-button--danger action-btn'
-                          : 'link-button action-btn'
-                      "
-                      [attr.data-restaurant-action]="'status-' + r.id"
-                      [attr.aria-label]="
-                        (r.estado === 'activo' ? 'Suspender ' : 'Reactivar ') + r.nombre
-                      "
-                      (click)="openStatusDialog(r, $event.currentTarget)"
-                    >
-                      {{ r.estado === 'activo' ? 'Suspender' : 'Reactivar' }}
-                    </button>
+                      <button
+                        type="button"
+                        class="icon-action"
+                        data-tooltip="Cambiar vencimiento"
+                        [attr.data-restaurant-action]="'expiry-' + r.id"
+                        [attr.aria-label]="'Cambiar vencimiento de ' + r.nombre"
+                        (click)="openExpiry(r, $event.currentTarget)"
+                      >
+                        <sh-icon name="calendar" />
+                      </button>
+                      <button
+                        type="button"
+                        class="icon-action"
+                        data-tooltip="Agregar sucursal"
+                        [attr.data-restaurant-action]="'branch-' + r.id"
+                        [attr.aria-label]="'Agregar sucursal en ' + r.nombre"
+                        (click)="openAddBranch(r, $event.currentTarget)"
+                      >
+                        <sh-icon name="store-plus" />
+                      </button>
+                      <button
+                        type="button"
+                        class="icon-action"
+                        data-tooltip="Crear administrador"
+                        [attr.data-restaurant-action]="'admin-' + r.id"
+                        [attr.aria-label]="'Crear administrador para ' + r.nombre"
+                        (click)="openCreateAdmin(r, $event.currentTarget)"
+                      >
+                        <sh-icon name="user-plus" />
+                      </button>
+                      <button
+                        type="button"
+                        class="icon-action"
+                        data-tooltip="Editar datos"
+                        [attr.data-restaurant-action]="'edit-' + r.id"
+                        [attr.aria-label]="'Editar ' + r.nombre"
+                        (click)="openEdit(r, $event.currentTarget)"
+                      >
+                        <sh-icon name="edit" />
+                      </button>
+                      @if (r.estado === 'suspendido') {
+                        <button
+                          type="button"
+                          class="icon-action"
+                          data-tooltip="Editar motivo de suspensión"
+                          [attr.data-restaurant-action]="'reason-' + r.id"
+                          [attr.aria-label]="'Editar motivo de suspensión de ' + r.nombre"
+                          (click)="openEditReason(r, $event.currentTarget)"
+                        >
+                          <sh-icon name="note" />
+                        </button>
+                      }
+                      <button
+                        type="button"
+                        [class]="
+                          r.estado === 'activo'
+                            ? 'icon-action icon-action--danger'
+                            : 'icon-action icon-action--success'
+                        "
+                        [attr.data-tooltip]="
+                          r.estado === 'activo' ? 'Suspender restaurante' : 'Reactivar restaurante'
+                        "
+                        [attr.data-restaurant-action]="'status-' + r.id"
+                        [attr.aria-label]="
+                          (r.estado === 'activo' ? 'Suspender ' : 'Reactivar ') + r.nombre
+                        "
+                        (click)="openStatusDialog(r, $event.currentTarget)"
+                      >
+                        <sh-icon [name]="r.estado === 'activo' ? 'ban' : 'play'" />
+                      </button>
+                    </div>
                   </td>
                 </tr>
               }

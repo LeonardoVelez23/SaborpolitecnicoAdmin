@@ -9,51 +9,84 @@ import {
 import { errorMessage } from '../../core/api/api';
 import { can } from '../../core/auth/roles';
 import { SessionStore } from '../../core/auth/session-store';
+import { BranchContext } from '../../core/branches/branch-context';
 import { ToastService } from '../../core/ui/toast.service';
+import { BranchesApi, ManagedBranch } from '../branches/branches-api';
+import { formatOrdersPausedNotice } from '../branches/branch-rules';
 import { AssistedOrderDialog } from './assisted-order-dialog';
 import { AssignField, OrderCard } from './order-card';
 import {
   ACTIVE_STATUSES,
   advanceChanges,
   compareByPickup,
+  findNewRequestedOrders,
+  formatNewOrdersNotice,
+  mergeSeenOrderIds,
+  requiresPickupCode,
   STATUS_LABELS,
   StatusAction,
   todayIn,
 } from './order-rules';
 import { Order, OrdersApi, OrderUpdate, Payment } from './orders-api';
+import { OrderSoundService } from './order-sound.service';
+import { PauseOrdersDialog } from './pause-orders-dialog';
 import { PaymentDialog } from './payment-dialog';
+import { PickupCodeDialog } from './pickup-code-dialog';
 
 const REFRESH_MS = 15_000;
 const TICK_MS = 5_000;
+const NEW_ORDERS_ALERT_MS = 8_000;
 
-/** Tablero de pedidos de la sucursal (RF-15 a RF-21, RF-23). */
+type BranchPauseSnapshot = Pick<ManagedBranch, 'id' | 'nombre' | 'pausada_hasta' | 'motivo_pausa'>;
+
+/** Tablero de pedidos de la sucursal (RF-15 a RF-21, RF-23, RF-98, RF-100, RF-101). */
 @Component({
   selector: 'sh-orders-board',
-  imports: [OrderCard, PaymentDialog, AssistedOrderDialog],
+  imports: [OrderCard, PaymentDialog, AssistedOrderDialog, PickupCodeDialog, PauseOrdersDialog],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './orders-board.html',
   styleUrl: './orders-board.css',
 })
 export class OrdersBoard {
   private readonly api = inject(OrdersApi);
+  private readonly branchesApi = inject(BranchesApi);
+  protected readonly branchContext = inject(BranchContext);
   private readonly session = inject(SessionStore);
   private readonly toast = inject(ToastService);
+  protected readonly sound = inject(OrderSoundService);
+
+  private seenOrderIds: Set<number> | null = null;
+  private newOrderAlertTimer: ReturnType<typeof setTimeout> | undefined;
 
   protected readonly user = computed(() => this.session.user()!);
 
   protected readonly orders = signal<Order[]>([]);
   protected readonly payments = signal<ReadonlyMap<number, Payment>>(new Map());
+  protected readonly branchState = signal<BranchPauseSnapshot | undefined>(undefined);
   protected readonly loading = signal(true);
   protected readonly error = signal<string | undefined>(undefined);
+  protected readonly pauseError = signal<string | undefined>(undefined);
   protected readonly onlyToday = signal(true);
   protected readonly now = signal(Date.now());
   protected readonly lastUpdate = signal<number | undefined>(undefined);
   protected readonly busyId = signal<number | undefined>(undefined);
   protected readonly charging = signal<Order | undefined>(undefined);
+  protected readonly delivering = signal<Order | undefined>(undefined);
   protected readonly creating = signal(false);
+  protected readonly pausing = signal(false);
+  protected readonly resumingPause = signal(false);
   protected readonly showFinished = signal(false);
+  protected readonly newOrdersAlert = signal<string | undefined>(undefined);
 
   protected readonly canCreate = computed(() => can(this.user(), 'orders.create'));
+  protected readonly canPause = computed(() => can(this.user(), 'branches.pause'));
+  protected readonly activeBranchId = computed(() => this.branchContext.branchId());
+  protected readonly canOpenPause = computed(
+    () => this.canPause() && (!!this.activeBranchId() || this.branchContext.canSelect()),
+  );
+  protected readonly pausedNotice = computed(() =>
+    formatOrdersPausedNotice(this.branchState()?.pausada_hasta, this.now()),
+  );
 
   private readonly visible = computed(() => {
     const today = todayIn();
@@ -84,6 +117,9 @@ export class OrdersBoard {
   });
 
   constructor() {
+    if (this.canPause() && this.branchContext.canSelect() && !this.branchContext.loaded()) {
+      void this.initMultiBranch();
+    }
     void this.load();
     const timer = setInterval(() => {
       this.now.set(Date.now());
@@ -97,7 +133,10 @@ export class OrdersBoard {
         void this.load(true);
       }
     }, TICK_MS);
-    inject(DestroyRef).onDestroy(() => clearInterval(timer));
+    inject(DestroyRef).onDestroy(() => {
+      clearInterval(timer);
+      clearTimeout(this.newOrderAlertTimer);
+    });
   }
 
   protected paymentFor(order: Order): Payment | undefined {
@@ -112,12 +151,26 @@ export class OrdersBoard {
       const payments$ = can(this.user(), 'orders.charge')
         ? this.api.payments()
         : Promise.resolve([] as Payment[]);
-      const [orders, payments] = await Promise.all([this.api.orders(), payments$]);
+      const branchId = this.activeBranchId();
+      const branch$ = branchId
+        ? this.branchesApi.get(branchId).catch(() => undefined)
+        : Promise.resolve(undefined);
+
+      const [orders, payments, branch] = await Promise.all([this.api.orders(), payments$, branch$]);
+
+      const newlyRequested = findNewRequestedOrders(orders, this.seenOrderIds);
+      this.seenOrderIds = mergeSeenOrderIds(this.seenOrderIds, orders);
+
       this.orders.set(orders);
       this.payments.set(new Map(payments.map((p) => [p.pedido_id, p])));
+      if (branch) this.branchState.set(branch);
       this.error.set(undefined);
       this.lastUpdate.set(Date.now());
       this.now.set(Date.now());
+
+      if (newlyRequested.length > 0) {
+        this.notifyNewOrders(newlyRequested);
+      }
     } catch (e) {
       if (!silent) this.error.set(errorMessage(e));
     } finally {
@@ -126,6 +179,10 @@ export class OrdersBoard {
   }
 
   protected advance(order: Order, action: StatusAction): Promise<void> {
+    if (requiresPickupCode(order, action.to)) {
+      this.delivering.set(order);
+      return Promise.resolve();
+    }
     return this.update(
       order,
       advanceChanges(order, action.to, this.user()),
@@ -145,6 +202,12 @@ export class OrdersBoard {
     );
   }
 
+  protected onDelivered(order: Order): void {
+    this.delivering.set(undefined);
+    this.toast.success(`Pedido #${order.id} entregado.`);
+    void this.load(true);
+  }
+
   protected onPaid(payment: Payment): void {
     this.payments.update((map) => new Map(map).set(payment.pedido_id, payment));
     this.toast.success(`Pago del pedido #${payment.pedido_id} registrado.`);
@@ -153,6 +216,90 @@ export class OrdersBoard {
   protected onCreated(order: Order): void {
     this.toast.success(`Pedido #${order.id} creado.`);
     void this.load(true);
+  }
+
+  protected openPauseDialog(): void {
+    this.pauseError.set(undefined);
+    if (this.branchContext.canSelect() && !this.branchContext.loaded()) {
+      void this.branchContext.loadBranches();
+    }
+    this.pausing.set(true);
+  }
+
+  protected onPaused(branch: ManagedBranch): void {
+    if (this.branchContext.canSelect()) {
+      this.branchContext.choose(String(branch.id));
+    }
+    this.branchState.set(branch);
+    this.pauseError.set(undefined);
+    this.pausing.set(false);
+    const notice = formatOrdersPausedNotice(branch.pausada_hasta, this.now());
+    this.toast.success(notice ? `${notice}.` : 'Pedidos pausados.');
+  }
+
+  protected async resumeOrders(): Promise<void> {
+    const branchId = this.branchState()?.id ?? this.activeBranchId();
+    if (!branchId || !this.canPause()) return;
+    this.resumingPause.set(true);
+    this.pauseError.set(undefined);
+    try {
+      const updated = await this.branchesApi.resume(branchId);
+      this.branchState.set(
+        updated ?? {
+          id: branchId,
+          nombre: this.branchState()?.nombre ?? '',
+          pausada_hasta: null,
+          motivo_pausa: null,
+        },
+      );
+      this.toast.success('Pedidos reanudados.');
+    } catch (e) {
+      const message = errorMessage(e);
+      this.pauseError.set(message);
+      this.toast.error(message);
+    } finally {
+      this.resumingPause.set(false);
+    }
+  }
+
+  protected async activateSound(): Promise<void> {
+    const unlocked = await this.sound.unlock();
+    if (unlocked) {
+      this.toast.success('Sonido activado.');
+    }
+  }
+
+  protected dismissNewOrdersAlert(): void {
+    clearTimeout(this.newOrderAlertTimer);
+    this.newOrdersAlert.set(undefined);
+  }
+
+  private notifyNewOrders(orders: readonly Order[]): void {
+    const message = formatNewOrdersNotice(orders);
+    if (!message) return;
+    this.newOrdersAlert.set(message);
+    clearTimeout(this.newOrderAlertTimer);
+    this.newOrderAlertTimer = setTimeout(
+      () => this.newOrdersAlert.set(undefined),
+      NEW_ORDERS_ALERT_MS,
+    );
+    if (this.sound.enabled()) {
+      void this.sound.playNewOrder();
+    }
+  }
+
+  private async initMultiBranch(): Promise<void> {
+    const id = await this.branchContext.loadBranches();
+    if (!id) return;
+    const matched = this.branchContext.branches().find((b) => b.id === id);
+    if (matched) {
+      this.branchState.set({
+        id: matched.id,
+        nombre: matched.nombre,
+        pausada_hasta: matched.pausada_hasta ?? null,
+        motivo_pausa: matched.motivo_pausa ?? null,
+      });
+    }
   }
 
   private async update(order: Order, changes: OrderUpdate, message: string): Promise<void> {

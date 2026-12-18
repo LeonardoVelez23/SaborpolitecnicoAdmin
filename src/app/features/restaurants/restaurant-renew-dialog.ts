@@ -15,6 +15,7 @@ import {
   formatMembershipDate,
   RENEWAL_MONTHS,
   renewalDate,
+  renewalSuspensionNote,
   todayInEcuador,
 } from './membership-rules';
 import { Restaurant, RestaurantsApi } from './restaurants-api';
@@ -44,6 +45,7 @@ export class RestaurantRenewDialog {
       renewalDate(this.restaurant().membresia_vence_en, this.selected(), todayInEcuador()),
     ),
   );
+  protected readonly suspensionNote = computed(() => renewalSuspensionNote(this.restaurant()));
   protected readonly current = computed(() =>
     formatMembershipDate(this.restaurant().membresia_vence_en),
   );

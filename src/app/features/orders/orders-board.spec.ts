@@ -1,28 +1,88 @@
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
+import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { API_BASE_URL } from '../../core/api/api';
 import { StaffRole } from '../../core/auth/roles';
 import { SessionStore } from '../../core/auth/session-store';
 import { fakeJwt, staffUser } from '../../core/auth/testing';
+import { ManagedBranch } from '../branches/branches-api';
+import { formatOrdersPausedNotice } from '../branches/branch-rules';
 import { todayIn } from './order-rules';
 import { Order, Payment } from './orders-api';
 import { OrdersBoard } from './orders-board';
+import { OrderSoundService } from './order-sound.service';
 import { order } from './testing';
 
 const API = 'https://api.test/api/v1';
 
+function branchData(overrides: Partial<ManagedBranch> = {}): ManagedBranch {
+  return {
+    id: 1,
+    restaurante_id: 1,
+    nombre: 'Principal',
+    direccion: 'Av. Central',
+    telefono: null,
+    horario: null,
+    activa: true,
+    payphone_store_id: null,
+    latitud: null,
+    longitud: null,
+    pausada_hasta: null,
+    motivo_pausa: null,
+    ...overrides,
+  };
+}
+
 describe('OrdersBoard', () => {
   let backend: HttpTestingController;
+  let soundEnabled: ReturnType<typeof signal<boolean>>;
+  let soundNeedsActivation: ReturnType<typeof signal<boolean>>;
+  let soundMock: {
+    enabled: ReturnType<ReturnType<typeof signal<boolean>>['asReadonly']>;
+    needsActivation: ReturnType<ReturnType<typeof signal<boolean>>['asReadonly']>;
+    playNewOrder: ReturnType<typeof vi.fn>;
+    unlock: ReturnType<typeof vi.fn>;
+    toggle: ReturnType<typeof vi.fn>;
+    setEnabled: ReturnType<typeof vi.fn>;
+  };
 
   beforeEach(() => {
     sessionStorage.clear();
+    localStorage.clear();
+    if (!HTMLDialogElement.prototype.showModal) {
+      HTMLDialogElement.prototype.showModal = function () {
+        this.setAttribute('open', '');
+      };
+    }
+    if (!HTMLDialogElement.prototype.close) {
+      HTMLDialogElement.prototype.close = function () {
+        this.removeAttribute('open');
+        this.dispatchEvent(new Event('close'));
+      };
+    }
+
+    soundEnabled = signal(true);
+    soundNeedsActivation = signal(false);
+    soundMock = {
+      enabled: soundEnabled.asReadonly(),
+      needsActivation: soundNeedsActivation.asReadonly(),
+      playNewOrder: vi.fn(async () => true),
+      unlock: vi.fn(async () => {
+        soundNeedsActivation.set(false);
+        return true;
+      }),
+      toggle: vi.fn(() => soundEnabled.update((v) => !v)),
+      setEnabled: vi.fn((v: boolean) => soundEnabled.set(v)),
+    };
+
     TestBed.configureTestingModule({
       imports: [OrdersBoard],
       providers: [
         provideHttpClient(),
         provideHttpClientTesting(),
         { provide: API_BASE_URL, useValue: API },
+        { provide: OrderSoundService, useValue: soundMock },
       ],
     });
     backend = TestBed.inject(HttpTestingController);
@@ -30,15 +90,30 @@ describe('OrdersBoard', () => {
 
   const CAJA: StaffRole[] = ['admin', 'empleado', 'cajero'];
 
-  async function render(rol: StaffRole, orders: Order[], payments: Payment[] = []) {
-    TestBed.inject(SessionStore).start(fakeJwt(3600), staffUser({ id: 5, rol }));
-    const fixture = TestBed.createComponent(OrdersBoard);
+  function flushBoardLoad(
+    rol: StaffRole,
+    orders: Order[],
+    payments: Payment[] = [],
+    branch: ManagedBranch = branchData(),
+  ) {
     backend.expectOne(`${API}/pedidos`).flush({ success: true, data: orders });
     if (CAJA.includes(rol)) {
       backend.expectOne(`${API}/pagos`).flush({ success: true, data: payments });
     } else {
       backend.expectNone(`${API}/pagos`);
     }
+    backend.expectOne(`${API}/sucursales/1`).flush({ success: true, data: branch });
+  }
+
+  async function render(
+    rol: StaffRole,
+    orders: Order[],
+    payments: Payment[] = [],
+    branch: ManagedBranch = branchData(),
+  ) {
+    TestBed.inject(SessionStore).start(fakeJwt(3600), staffUser({ id: 5, rol, cargo: rol }));
+    const fixture = TestBed.createComponent(OrdersBoard);
+    flushBoardLoad(rol, orders, payments, branch);
     await fixture.whenStable();
     return { fixture, el: fixture.nativeElement as HTMLElement };
   }
@@ -89,12 +164,11 @@ describe('OrdersBoard', () => {
     expect(req.request.body).toEqual({ estado: 'confirmado', empleado_id: 5 });
     req.flush({ success: true, data: order({ id: 1, estado: 'confirmado', empleado_id: 5 }) });
     await fixture.whenStable();
-    backend.expectOne(`${API}/pedidos`).flush({ success: true, data: [] });
-    backend.expectOne(`${API}/pagos`).flush({ success: true, data: [] });
+    flushBoardLoad('cajero', []);
     backend.verify();
   });
 
-  it('el mesero no ve acciones en pedidos que no están listos, pero sí crea pedidos', async () => {
+  it('el mesero no ve acciones en pedidos que no están listos ni pausa, pero sí crea pedidos', async () => {
     const { el } = await render('mesero', [
       order({ id: 1, fecha: today, estado: 'solicitado' }),
       order({ id: 2, fecha: today, estado: 'confirmado' }),
@@ -108,12 +182,13 @@ describe('OrdersBoard', () => {
     expect(labels).not.toContain('Asignarme');
     expect(labels).not.toContain('Cobrar');
     expect(labels).not.toContain('Cancelar');
+    expect(labels).not.toContain('Pausar pedidos');
     expect(labels).toContain('+ Nuevo pedido');
   });
 
-  it('el mesero puede marcar como entregado un pedido listo y no ve otras acciones en la tarjeta (RN-40)', async () => {
+  it('el mesero puede marcar como entregado un pedido presencial sin diálogo de código (RN-40)', async () => {
     const { fixture, el } = await render('mesero', [
-      order({ id: 4, fecha: today, estado: 'listo', empleado_id: 2 }),
+      order({ id: 4, fecha: today, modalidad: 'presencial', estado: 'listo', empleado_id: 2 }),
     ]);
     const cardButtons = [...el.querySelectorAll('sh-order-card button')].map((b) =>
       b.textContent?.trim(),
@@ -121,23 +196,154 @@ describe('OrdersBoard', () => {
     expect(cardButtons).toEqual(['Marcar entregado']);
 
     el.querySelector<HTMLButtonElement>('sh-order-card button')!.click();
+    expect(el.querySelector('sh-pickup-code-dialog')).toBeNull();
     const req = backend.expectOne(`${API}/pedidos/4`);
     expect(req.request.method).toBe('PUT');
     expect(req.request.body).toEqual({ estado: 'entregado' });
     req.flush({ success: true, data: order({ id: 4, estado: 'entregado', empleado_id: 2 }) });
     await fixture.whenStable();
-    backend.expectOne(`${API}/pedidos`).flush({ success: true, data: [] });
-    backend.expectNone(`${API}/pagos`);
+    flushBoardLoad('mesero', []);
     backend.verify();
   });
 
-  it('el cocinero avanza pedidos pero no cancela, cobra ni crea', async () => {
+  it('al entregar un pedido en línea pide el código de retiro y lo envía en el PUT (RF-98)', async () => {
+    const { fixture, el } = await render('mesero', [
+      order({ id: 14, fecha: today, modalidad: 'en línea', estado: 'listo', empleado_id: 2 }),
+    ]);
+
+    el.querySelector<HTMLButtonElement>('sh-order-card button')!.click();
+    await fixture.whenStable();
+    backend.expectNone(`${API}/pedidos/14`);
+
+    const codeInput = el.querySelector<HTMLInputElement>('sh-pickup-code-dialog #codigo-retiro')!;
+    expect(codeInput).not.toBeNull();
+    codeInput.value = '4821';
+    codeInput.dispatchEvent(new Event('input'));
+    await fixture.whenStable();
+
+    el.querySelector<HTMLFormElement>('sh-pickup-code-dialog form')!.dispatchEvent(
+      new Event('submit'),
+    );
+    const req = backend.expectOne(`${API}/pedidos/14`);
+    expect(req.request.method).toBe('PUT');
+    expect(req.request.body).toEqual({ estado: 'entregado', codigo_retiro: '4821' });
+    req.flush({
+      success: true,
+      data: order({ id: 14, modalidad: 'en línea', estado: 'entregado', empleado_id: 2 }),
+    });
+    await fixture.whenStable();
+    flushBoardLoad('mesero', []);
+    await fixture.whenStable();
+    expect(el.querySelector('sh-pickup-code-dialog')).toBeNull();
+    backend.verify();
+  });
+
+  it('el cocinero avanza pedidos y puede pausar, pero no cancela, cobra ni crea', async () => {
     const { el } = await render('cocinero', [order({ id: 1, fecha: today, estado: 'confirmado' })]);
     const labels = buttons(el);
     expect(labels).toContain('Iniciar preparación');
+    expect(labels).toContain('Pausar pedidos');
     expect(labels).not.toContain('Cobrar');
     expect(labels).not.toContain('Cancelar');
     expect(labels).not.toContain('+ Nuevo pedido');
+  });
+
+  it('pausa pedidos enviando PUT /sucursales/:id/pausa, muestra aviso y permite reanudar con DELETE (RF-100)', async () => {
+    const { fixture, el } = await render('cajero', []);
+    [...el.querySelectorAll('button')]
+      .find((b) => b.textContent?.trim() === 'Pausar pedidos')!
+      .click();
+    await fixture.whenStable();
+
+    const radio20 = el.querySelector<HTMLInputElement>(
+      'sh-pause-orders-dialog input[type="radio"][value="20"]',
+    )!;
+    radio20.click();
+    radio20.dispatchEvent(new Event('input'));
+    radio20.dispatchEvent(new Event('change'));
+    const motivo = el.querySelector<HTMLInputElement>('sh-pause-orders-dialog #pausa-motivo')!;
+    motivo.value = 'Alta demanda';
+    motivo.dispatchEvent(new Event('input'));
+    await fixture.whenStable();
+
+    el.querySelector<HTMLFormElement>('sh-pause-orders-dialog form')!.dispatchEvent(
+      new Event('submit'),
+    );
+
+    const futureIso = new Date(Date.now() + 20 * 60_000).toISOString();
+    const expectedNotice = formatOrdersPausedNotice(futureIso)!;
+    const pauseReq = backend.expectOne(`${API}/sucursales/1/pausa`);
+    expect(pauseReq.request.method).toBe('PUT');
+    expect(pauseReq.request.body).toEqual({ minutos: 20, motivo: 'Alta demanda' });
+    pauseReq.flush({
+      success: true,
+      data: branchData({ pausada_hasta: futureIso, motivo_pausa: 'Alta demanda' }),
+    });
+    await fixture.whenStable();
+
+    expect(el.querySelector('.pause-banner')?.textContent).toContain(expectedNotice);
+    expect(el.querySelector('.pause-banner')?.textContent).toContain('Alta demanda');
+
+    [...el.querySelectorAll('button')].find((b) => b.textContent?.trim() === 'Reanudar')!.click();
+    const resumeReq = backend.expectOne(`${API}/sucursales/1/pausa`);
+    expect(resumeReq.request.method).toBe('DELETE');
+    resumeReq.flush({
+      success: true,
+      data: branchData({ pausada_hasta: null, motivo_pausa: null }),
+    });
+    await fixture.whenStable();
+
+    expect(el.querySelector('.pause-banner')).toBeNull();
+    backend.verify();
+  });
+
+  it('llama al servicio de sonido solo cuando la recarga trae pedidos nuevos en solicitado (RF-101)', async () => {
+    const initial = [order({ id: 1, fecha: today, estado: 'solicitado' })];
+    const { fixture, el } = await render('cajero', initial);
+
+    // Primera carga: ignorada
+    expect(soundMock.playNewOrder).not.toHaveBeenCalled();
+    expect(el.querySelector('.new-orders-banner')).toBeNull();
+
+    // Recarga con un pedido nuevo ya confirmado: no suena
+    [...el.querySelectorAll('button')].find((b) => b.textContent?.trim() === 'Actualizar')!.click();
+    flushBoardLoad('cajero', [...initial, order({ id: 2, fecha: today, estado: 'confirmado' })]);
+    await fixture.whenStable();
+    expect(soundMock.playNewOrder).not.toHaveBeenCalled();
+    expect(el.querySelector('.new-orders-banner')).toBeNull();
+
+    // Recarga con un pedido nuevo en solicitado: suena y muestra aviso visual
+    [...el.querySelectorAll('button')].find((b) => b.textContent?.trim() === 'Actualizar')!.click();
+    const withNew = [
+      ...initial,
+      order({ id: 2, fecha: today, estado: 'confirmado' }),
+      order({ id: 99, fecha: today, estado: 'solicitado' }),
+    ];
+    flushBoardLoad('cajero', withNew);
+    await fixture.whenStable();
+    expect(soundMock.playNewOrder).toHaveBeenCalledTimes(1);
+    expect(el.querySelector('.new-orders-banner')?.textContent).toContain('Nuevo pedido #99');
+
+    // Recarga siguiente con el mismo pedido ya visto: no vuelve a sonar
+    [...el.querySelectorAll('button')].find((b) => b.textContent?.trim() === 'Actualizar')!.click();
+    flushBoardLoad('cajero', withNew);
+    await fixture.whenStable();
+    expect(soundMock.playNewOrder).toHaveBeenCalledTimes(1);
+    backend.verify();
+  });
+
+  it('muestra el botón Activar sonido cuando el navegador bloquea el audio', async () => {
+    soundNeedsActivation.set(true);
+    const { fixture, el } = await render('cajero', []);
+
+    const activateBtn = [...el.querySelectorAll('button')].find(
+      (b) => b.textContent?.trim() === 'Activar sonido',
+    )!;
+    expect(activateBtn).not.toBeUndefined();
+    activateBtn.click();
+    await fixture.whenStable();
+    expect(soundMock.unlock).toHaveBeenCalledTimes(1);
+    expect(buttons(el)).not.toContain('Activar sonido');
   });
 
   it('muestra el error del servidor', async () => {
@@ -150,6 +356,7 @@ describe('OrdersBoard', () => {
         { status: 500, statusText: 'Error' },
       );
     backend.expectOne(`${API}/pagos`).flush({ success: true, data: [] });
+    backend.expectOne(`${API}/sucursales/1`).flush({ success: true, data: branchData() });
     await fixture.whenStable();
     expect((fixture.nativeElement as HTMLElement).textContent).toContain('Fallo del servidor');
   });

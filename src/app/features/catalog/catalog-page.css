@@ -163,6 +163,65 @@ th {
   color: var(--sh-text-secondary);
 }
 
+.switch {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.25rem 0.375rem;
+  border: 0;
+  border-radius: var(--sh-radius-sm);
+  background: transparent;
+  color: var(--sh-text-primary);
+  font: inherit;
+  font-size: 0.8125rem;
+  font-weight: 500;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.switch:disabled {
+  opacity: 0.65;
+  cursor: wait;
+}
+
+.switch__track {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  width: 2.25rem;
+  height: 1.25rem;
+  border-radius: 999px;
+  background: var(--sh-border-strong);
+  transition: background-color 0.15s ease;
+}
+
+.switch__thumb {
+  width: 1rem;
+  height: 1rem;
+  margin-left: 0.125rem;
+  border-radius: 50%;
+  background: var(--sh-bg-secondary);
+  box-shadow: var(--sh-shadow);
+  transition: transform 0.15s ease;
+}
+
+.switch--on .switch__track {
+  background: var(--sh-success);
+}
+
+.switch--on .switch__thumb {
+  transform: translateX(1rem);
+}
+
+.switch__label {
+  color: var(--sh-text-secondary);
+}
+
+.switch--on .switch__label {
+  color: var(--sh-success);
+  font-weight: 600;
+}
+
 .actions {
   white-space: nowrap;
   text-align: right;

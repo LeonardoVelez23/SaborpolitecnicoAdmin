@@ -18,6 +18,7 @@ export class CategoriesPanel {
   readonly selectedId = input<number | null>(null);
   readonly counts = input.required<ReadonlyMap<number, number>>();
   readonly totalProducts = input.required<number>();
+  readonly canManage = input(true);
   readonly canDelete = input(false);
   /** Solo para quien no tiene sucursal propia (admin de restaurante, superadmin). */
   readonly sucursalId = input<number | undefined>(undefined);

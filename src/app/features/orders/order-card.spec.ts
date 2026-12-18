@@ -24,6 +24,13 @@ describe('OrderCard', () => {
     expect(el.querySelector('.card__pickup')?.textContent).toContain('Hoy 13:30');
   });
 
+  it('muestra «Demorado» con texto en un solicitado con aviso y no sin él', async () => {
+    const delayed = await render(order({ aviso_demora_en: '2026-12-08T19:50:00Z' }));
+    expect(delayed.querySelector('.delay-tag')?.textContent).toContain('Demorado');
+    const normal = await render(order());
+    expect(normal.querySelector('.delay-tag')).toBeNull();
+  });
+
   it('muestra la nota bajo el producto, anunciada como nota, y nada si no hay', async () => {
     const base = order();
     const el = await render(

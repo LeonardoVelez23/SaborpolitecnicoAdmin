@@ -97,6 +97,14 @@ export const OPERACION_PEDIDOS_ROLES: readonly StaffRole[] = [
   'cocinero',
 ];
 
+/** Roles de operación local: agotar productos y pausar pedidos en su sucursal (RF-99, RF-100). */
+export const OPERACION_LOCAL_ROLES: readonly StaffRole[] = [
+  'admin',
+  'empleado',
+  'cajero',
+  'cocinero',
+];
+
 /** Roles que pueden marcar como entregado un pedido listo (RN-40). */
 export const ENTREGA_PEDIDOS_ROLES: readonly StaffRole[] = [...OPERACION_PEDIDOS_ROLES, 'mesero'];
 
@@ -146,15 +154,17 @@ export const PERMISSIONS = {
   'orders.create': { roles: CLIENTES_ROLES },
   'orders.update': { roles: OPERACION_PEDIDOS_ROLES },
   'orders.deliver': { roles: ENTREGA_PEDIDOS_ROLES },
+  'orders.deliverWithoutCode': { roles: ADMIN_ROLES },
   'orders.cancel': { roles: GESTION },
   'orders.charge': { roles: GESTION },
   'orders.prepare': { roles: COCINA_ROLES },
   'orders.delete': { roles: ADMIN_ROLES },
   'payments.view': { roles: GESTION },
 
-  // Catálogo: categorías y productos (RF-09 a RF-12)
+  // Catálogo: categorías y productos (RF-09 a RF-12, RF-99)
   'catalog.manage': { roles: GESTION },
   'catalog.image': { roles: GESTION },
+  'catalog.toggleStatus': { roles: OPERACION_LOCAL_ROLES },
   'catalog.delete': { roles: ADMIN_ROLES },
 
   // Mesas (RF-55, RF-56)
@@ -166,9 +176,10 @@ export const PERMISSIONS = {
   'clients.block': { roles: ADMIN_ROLES },
   'clients.delete': { roles: ADMIN_ROLES, scopes: PLATFORM_SCOPES },
 
-  // Sucursales y restaurantes (RF-35, RF-36, RN-24)
+  // Sucursales y restaurantes (RF-35, RF-36, RF-100, RN-24)
   'branches.view': { roles: ADMIN_ROLES },
   'branches.manage': { roles: ADMIN_ROLES, scopes: MULTI_BRANCH_SCOPES },
+  'branches.pause': { roles: OPERACION_LOCAL_ROLES },
   'restaurants.manage': { roles: ADMIN_ROLES, scopes: PLATFORM_SCOPES },
   'restaurants.editOwn': { roles: ADMIN_ROLES, scopes: RESTAURANT_SCOPES },
   'restaurants.cuisineTags': { roles: ADMIN_ROLES, scopes: MULTI_BRANCH_SCOPES },
@@ -211,7 +222,7 @@ export const MENU: readonly MenuItem[] = [
   { path: '/pedidos', label: 'Pedidos', roles: STAFF_ROLES },
   { path: '/mesas', label: 'Mesas', roles: GESTION },
   { path: '/historial', label: 'Historial', roles: GESTION },
-  { path: '/productos', label: 'Productos', roles: GESTION },
+  { path: '/productos', label: 'Productos', roles: OPERACION_PEDIDOS_ROLES },
   { path: '/clientes', label: 'Clientes', roles: CLIENTES_ROLES },
   {
     path: '/restaurantes',

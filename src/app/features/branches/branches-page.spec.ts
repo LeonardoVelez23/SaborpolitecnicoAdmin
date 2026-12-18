@@ -8,7 +8,7 @@ import { SessionStore, StaffUser } from '../../core/auth/session-store';
 import { fakeJwt, staffUser } from '../../core/auth/testing';
 import { ManagedBranch } from './branches-api';
 import { BranchesPage } from './branches-page';
-import { COORDINATES_HELP } from './branch-rules';
+import { COORDINATES_HELP, formatBranchPauseLabel } from './branch-rules';
 
 const API = 'https://api.test/api/v1';
 
@@ -397,5 +397,36 @@ describe('BranchesPage', () => {
     type(el, '#s-latitud', '-1.5');
     await fixture.whenStable();
     expect(picker.componentInstance.latitud()).toBe('-1.5');
+  });
+
+  it('muestra «Pausada hasta HH:MM» solo en las sucursales con pausa vigente (RF-100)', async () => {
+    const futurePause = new Date(Date.now() + 25 * 60_000).toISOString();
+    const expiredPause = new Date(Date.now() - 10 * 60_000).toISOString();
+    const expectedLabel = formatBranchPauseLabel(futurePause)!;
+
+    TestBed.inject(SessionStore).start(
+      fakeJwt(3600),
+      staffUser({
+        rol: 'admin',
+        cargo: 'admin_restaurante',
+        restaurante_id: 1,
+        sucursal_id: null,
+      }),
+    );
+    const fixture = TestBed.createComponent(BranchesPage);
+    backend.expectOne(`${API}/sucursales/gestion`).flush({
+      success: true,
+      data: [
+        { ...BRANCHES[0], pausada_hasta: futurePause, motivo_pausa: 'Cocina llena' },
+        { ...BRANCHES[1], pausada_hasta: expiredPause, motivo_pausa: null },
+      ],
+    });
+    await fixture.whenStable();
+    const el = fixture.nativeElement as HTMLElement;
+
+    const pauseBadges = [...el.querySelectorAll('.badge--paused')].map((b) =>
+      b.textContent?.trim(),
+    );
+    expect(pauseBadges).toEqual([expectedLabel]);
   });
 });

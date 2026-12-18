@@ -13,12 +13,74 @@
   <button type="button" class="btn btn--ghost" [disabled]="loading()" (click)="load()">
     Actualizar
   </button>
-  @if (canCreate()) {
-    <button type="button" class="btn btn--primary toolbar__new" (click)="creating.set(true)">
-      + Nuevo pedido
+
+  <button
+    type="button"
+    role="switch"
+    class="btn btn--ghost sound-toggle"
+    [class.sound-toggle--on]="sound.enabled()"
+    [attr.aria-checked]="sound.enabled()"
+    (click)="sound.toggle()"
+  >
+    <span aria-hidden="true">{{ sound.enabled() ? '🔔' : '🔕' }}</span>
+    Sonido
+  </button>
+
+  @if (sound.enabled() && sound.needsActivation()) {
+    <button type="button" class="btn btn--ghost sound-activate" (click)="activateSound()">
+      Activar sonido
     </button>
   }
+
+  <div class="toolbar__actions">
+    @if (canOpenPause()) {
+      <button type="button" class="btn btn--ghost" (click)="openPauseDialog()">
+        Pausar pedidos
+      </button>
+    }
+    @if (canCreate()) {
+      <button type="button" class="btn btn--primary" (click)="creating.set(true)">
+        + Nuevo pedido
+      </button>
+    }
+  </div>
 </div>
+
+@if (pausedNotice(); as notice) {
+  <div class="banner banner--warning pause-banner" role="status">
+    <div class="pause-banner__text">
+      <strong>{{ notice }}</strong>
+      @if (branchState()?.motivo_pausa; as motivo) {
+        <span class="pause-banner__reason">— {{ motivo }}</span>
+      }
+    </div>
+    @if (canPause()) {
+      <button
+        type="button"
+        class="btn btn--ghost"
+        [disabled]="resumingPause()"
+        [attr.aria-busy]="resumingPause()"
+        (click)="resumeOrders()"
+      >
+        {{ resumingPause() ? 'Reanudando…' : 'Reanudar' }}
+      </button>
+    }
+  </div>
+}
+
+@if (pauseError(); as message) {
+  <p class="banner banner--error" role="alert">{{ message }}</p>
+}
+
+@if (newOrdersAlert(); as alertMessage) {
+  <div class="banner banner--highlight new-orders-banner" role="status" aria-live="polite">
+    <span>
+      <span aria-hidden="true">🔔</span>
+      <strong>{{ alertMessage }}</strong>
+    </span>
+    <button type="button" class="link-button" (click)="dismissNewOrdersAlert()">Cerrar</button>
+  </div>
+}
 
 @if (error(); as message) {
   <div class="banner banner--error" role="alert">
@@ -96,10 +158,28 @@
   />
 }
 
+@if (delivering(); as order) {
+  <sh-pickup-code-dialog
+    [order]="order"
+    [user]="user()"
+    (delivered)="onDelivered($event)"
+    (closed)="delivering.set(undefined)"
+  />
+}
+
 @if (creating()) {
   <sh-assisted-order-dialog
     [sucursalId]="user().sucursal_id"
     (created)="onCreated($event)"
     (closed)="creating.set(false)"
+  />
+}
+
+@if (pausing()) {
+  <sh-pause-orders-dialog
+    [branchId]="activeBranchId()"
+    [branches]="branchContext.branches()"
+    (paused)="onPaused($event)"
+    (closed)="pausing.set(false)"
   />
 }

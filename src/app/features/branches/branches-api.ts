@@ -32,6 +32,17 @@ export interface ManagedBranch {
   /** Promedio de 1 decimal o `null` sin calificaciones. */
   calificacion_promedio?: number | null;
   calificaciones_total?: number;
+  /** Fecha ISO hasta la cual la sucursal tiene pausados los pedidos en línea (RF-100). */
+  pausada_hasta?: string | null;
+  /** Motivo opcional de la pausa vigente (máx. 80 caracteres, RF-100). */
+  motivo_pausa?: string | null;
+}
+
+export type PauseMinutes = 10 | 20 | 30 | 60;
+
+export interface PauseBranchInput {
+  minutos: PauseMinutes;
+  motivo?: string | null;
 }
 
 export interface BranchCreateInput {
@@ -80,6 +91,29 @@ export class BranchesApi {
   update(id: number, changes: BranchUpdateInput): Promise<ManagedBranch> {
     return data(
       this.http.put<ApiResponse<ManagedBranch>>(`${this.baseUrl}/sucursales/${id}`, changes),
+    );
+  }
+
+  /** Consulta una sucursal por ID, incluyendo `pausada_hasta` y `motivo_pausa` (RF-100). */
+  get(id: number): Promise<ManagedBranch> {
+    return data(this.http.get<ApiResponse<ManagedBranch>>(`${this.baseUrl}/sucursales/${id}`));
+  }
+
+  /** Pausa los pedidos en línea de la sucursal durante 10, 20, 30 o 60 minutos (RF-100). */
+  pause(id: number, input: PauseBranchInput): Promise<ManagedBranch> {
+    const motivo = input.motivo?.trim();
+    return data(
+      this.http.put<ApiResponse<ManagedBranch>>(`${this.baseUrl}/sucursales/${id}/pausa`, {
+        minutos: input.minutos,
+        ...(motivo ? { motivo } : {}),
+      }),
+    );
+  }
+
+  /** Reanuda los pedidos en línea de la sucursal (RF-100). */
+  resume(id: number): Promise<ManagedBranch> {
+    return data(
+      this.http.delete<ApiResponse<ManagedBranch>>(`${this.baseUrl}/sucursales/${id}/pausa`),
     );
   }
 }
