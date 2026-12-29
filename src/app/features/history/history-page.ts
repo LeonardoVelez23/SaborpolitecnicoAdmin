@@ -12,6 +12,7 @@ import { errorMessage } from '../../core/api/api';
 import { can } from '../../core/auth/roles';
 import { SessionStore } from '../../core/auth/session-store';
 import { BranchContext } from '../../core/branches/branch-context';
+import { CourierCashPanel } from '../courier-cash/courier-cash-panel';
 import { OrderDetailDialog } from '../orders/order-detail-dialog';
 import {
   formatMoney,
@@ -47,7 +48,7 @@ import {
  */
 @Component({
   selector: 'sh-history-page',
-  imports: [OrderDetailDialog],
+  imports: [CourierCashPanel, OrderDetailDialog],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './history-page.html',
   styleUrl: './history-page.css',

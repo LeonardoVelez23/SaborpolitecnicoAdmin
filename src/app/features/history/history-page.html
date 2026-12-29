@@ -119,6 +119,10 @@
     }
   </section>
 
+  @if (canViewPayments()) {
+    <sh-courier-cash-panel [branchId]="selectedBranchId()" />
+  }
+
   @if (loading() && !loaded()) {
     <p class="empty" role="status">Cargando historial…</p>
   } @else if (loaded()) {
