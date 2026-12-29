@@ -94,7 +94,11 @@
 } @else {
   <div class="board">
     @for (column of columns(); track column.status) {
-      <section class="column" [attr.aria-labelledby]="'col-' + $index">
+      <section
+        class="column"
+        [class.column--en-camino]="column.status === 'en camino'"
+        [attr.aria-labelledby]="'col-' + $index"
+      >
         <h2 [id]="'col-' + $index">
           {{ column.label }} <span class="count">{{ column.orders.length }}</span>
         </h2>
@@ -109,6 +113,7 @@
             (cancel)="cancel(order)"
             (charge)="charging.set(order)"
             (assignMe)="assignMe(order, $event)"
+            (viewDetail)="openDetail(order)"
           />
         } @empty {
           <p class="empty">Sin pedidos.</p>
@@ -139,6 +144,7 @@
               [now]="now()"
               [busy]="busyId() === order.id"
               (charge)="charging.set(order)"
+              (viewDetail)="openDetail(order)"
             />
           }
         </div>
@@ -161,9 +167,21 @@
 @if (delivering(); as order) {
   <sh-pickup-code-dialog
     [order]="order"
+    [payment]="paymentFor(order)"
     [user]="user()"
     (delivered)="onDelivered($event)"
     (closed)="delivering.set(undefined)"
+  />
+}
+
+@if (viewing(); as order) {
+  <sh-order-detail-dialog
+    [order]="order"
+    [payment]="paymentFor(order)"
+    [canViewPayments]="canViewPayments()"
+    [user]="user()"
+    (orderUpdated)="onOrderUpdated($event)"
+    (closed)="onDetailClosed()"
   />
 }
 

@@ -1,7 +1,7 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { errorMessage } from '../../core/api/api';
 import { passwordRequirements } from '../../core/auth/password-policy';
-import { can, roleOfCargo } from '../../core/auth/roles';
+import { can, isStaffRole, roleOfCargo } from '../../core/auth/roles';
 import { SessionStore } from '../../core/auth/session-store';
 import { ToastService } from '../../core/ui/toast.service';
 import { PasswordInput } from '../../shared/password-input/password-input';
@@ -157,6 +157,7 @@ export class ProfilePage {
       );
       this.profile.set(updated);
       this.draft.set(employeeToProfileDraft(updated));
+      const nextRole = roleOfCargo(updated.cargo);
       this.session.updateUser({
         identificacion: updated.identificacion,
         nombres: updated.nombres,
@@ -165,7 +166,7 @@ export class ProfilePage {
         telefono: updated.telefono,
         cargo: updated.cargo,
         turno_trabajo: updated.turno_trabajo,
-        rol: roleOfCargo(updated.cargo),
+        ...(isStaffRole(nextRole) ? { rol: nextRole } : {}),
       });
       this.toast.success('Perfil actualizado.');
     } catch (e) {

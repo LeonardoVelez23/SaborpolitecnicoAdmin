@@ -4,6 +4,7 @@ import {
   filterHistory,
   formatHistoryClient,
   hasActiveHistoryFilters,
+  HISTORY_STATUS_OPTIONS,
   joinOrdersWithPayments,
   paginateHistory,
   summarizeHistory,
@@ -170,5 +171,23 @@ describe('history-rules', () => {
     expect(formatHistoryClient(order({ id: 5, cliente_id: 77, cliente: null }))).toBe(
       'Cliente #77',
     );
+  });
+
+  it('incluye «en camino» en opciones de filtro de estado y filtra pedidos en camino', () => {
+    expect(
+      HISTORY_STATUS_OPTIONS.some((o) => o.value === 'en camino' && o.label === 'En camino'),
+    ).toBe(true);
+    const withTransit = joinOrdersWithPayments(
+      [
+        order({ id: 30, modalidad: 'domicilio', estado: 'en camino' }),
+        order({ id: 31, modalidad: 'presencial', estado: 'listo' }),
+      ],
+      [],
+    );
+    expect(
+      filterHistory(withTransit, { ...emptyHistoryFilters(), status: 'en camino' }).map(
+        (e) => e.order.id,
+      ),
+    ).toEqual([30]);
   });
 });

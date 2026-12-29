@@ -278,7 +278,7 @@ describe('BranchesPage', () => {
     await fixture.whenStable();
   });
 
-  it('el admin de sucursal solo edita teléfono y horario', async () => {
+  it('el admin de sucursal solo edita teléfono, horario y campos envio_* (nunca campos protegidos)', async () => {
     const { fixture, el } = await render({
       rol: 'admin',
       cargo: 'admin',
@@ -294,7 +294,16 @@ describe('BranchesPage', () => {
 
     expect(el.querySelector('#s-latitud')).toBeNull();
     expect(el.querySelector('#s-place-id')).toBeNull();
+    expect(el.querySelector('#s-envio-activo')).not.toBeNull();
+
     type(el, '#s-telefono', '099888777');
+    const toggle = el.querySelector<HTMLInputElement>('#s-envio-activo')!;
+    toggle.click();
+    await fixture.whenStable();
+    type(el, '#s-envio-radio', '4.5');
+    type(el, '#s-envio-costo', '2.5');
+    type(el, '#s-envio-minimo', '10');
+    type(el, '#s-envio-minutos', '20');
     el.querySelector<HTMLFormElement>('dialog form')!.dispatchEvent(new Event('submit'));
 
     const req = backend.expectOne(`${API}/sucursales/1`);
@@ -302,9 +311,94 @@ describe('BranchesPage', () => {
     expect(req.request.body).toEqual({
       telefono: '099888777',
       horario: { lunes: [['07:00', '16:00']] },
+      envio_activo: true,
+      envio_radio_km: 4.5,
+      envio_costo: 2.5,
+      envio_minimo: 10,
+      envio_minutos_extra: 20,
     });
-    req.flush({ success: true, data: { ...BRANCHES[0], telefono: '099888777' } });
+    expect('nombre' in req.request.body).toBe(false);
+    expect('direccion' in req.request.body).toBe(false);
+    expect('latitud' in req.request.body).toBe(false);
+    expect('activa' in req.request.body).toBe(false);
+    req.flush({
+      success: true,
+      data: {
+        ...BRANCHES[0],
+        telefono: '099888777',
+        envio_activo: true,
+        envio_radio_km: 4.5,
+        envio_costo: 2.5,
+        envio_minimo: 10,
+        envio_minutos_extra: 20,
+      },
+    });
     await fixture.whenStable();
+    expect(el.textContent).toContain('Envíos activos');
+  });
+
+  it('impide activar envíos a domicilio sin ubicación o sin radio y muestra errores en los campos', async () => {
+    const { fixture, el } = await render({
+      rol: 'admin',
+      cargo: 'admin_restaurante',
+      restaurante_id: 1,
+      sucursal_id: null,
+    });
+
+    // Sucursal Norte (id 2) no tiene coordenadas
+    (el.querySelector('[aria-label="Editar Norte"]') as HTMLButtonElement).click();
+    await fixture.whenStable();
+
+    const toggle = el.querySelector<HTMLInputElement>('#s-envio-activo')!;
+    toggle.click();
+    await fixture.whenStable();
+
+    el.querySelector<HTMLFormElement>('dialog form')!.dispatchEvent(new Event('submit'));
+    await fixture.whenStable();
+
+    backend.expectNone(`${API}/sucursales/2`);
+    expect(el.querySelector('#s-envio-activo-error')?.textContent).toContain('ubicación');
+    expect(el.querySelector('#s-envio-radio-error')?.textContent).toContain('0,1 y 50');
+    expect(el.querySelector('#s-envio-activo')?.getAttribute('aria-invalid')).toBe('true');
+    expect(el.querySelector('#s-envio-radio')?.getAttribute('aria-invalid')).toBe('true');
+  });
+
+  it('lee la configuración de envíos desde los campos envio_* de gestión y no desde el objeto público envio', async () => {
+    TestBed.inject(SessionStore).start(
+      fakeJwt(3600),
+      staffUser({
+        rol: 'admin',
+        cargo: 'admin_restaurante',
+        restaurante_id: 1,
+        sucursal_id: null,
+      }),
+    );
+    const fixture = TestBed.createComponent(BranchesPage);
+    backend.expectOne(`${API}/sucursales/gestion`).flush({
+      success: true,
+      data: [
+        {
+          ...BRANCHES[0],
+          envio_activo: true,
+          envio_radio_km: 6,
+          envio_costo: 1.75,
+          envio_minimo: 12,
+          envio_minutos_extra: 15,
+          envio: { radio_km: 99, costo: 99, minimo: 99, minutos_extra: 99 },
+        },
+      ],
+    });
+    await fixture.whenStable();
+    const el = fixture.nativeElement as HTMLElement;
+
+    (el.querySelector('[aria-label="Editar Principal"]') as HTMLButtonElement).click();
+    await fixture.whenStable();
+
+    expect(el.querySelector<HTMLInputElement>('#s-envio-activo')!.checked).toBe(true);
+    expect(el.querySelector<HTMLInputElement>('#s-envio-radio')!.value).toBe('6');
+    expect(el.querySelector<HTMLInputElement>('#s-envio-costo')!.value).toBe('1.75');
+    expect(el.querySelector<HTMLInputElement>('#s-envio-minimo')!.value).toBe('12');
+    expect(el.querySelector<HTMLInputElement>('#s-envio-minutos')!.value).toBe('15');
   });
 
   it('el admin de restaurante activa una sucursal inactiva', async () => {

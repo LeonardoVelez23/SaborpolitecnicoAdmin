@@ -1,4 +1,4 @@
-import { ORDER_STATUS_LABELS, todayIn } from '../orders/order-rules';
+import { MODALITY_LABELS, ORDER_STATUS_LABELS, todayIn } from '../orders/order-rules';
 import { Order, OrderStatus, Payment } from '../orders/orders-api';
 import { DashboardStats, DateRange, ModalityDistribution, PopularProduct } from './dashboard-api';
 
@@ -28,6 +28,7 @@ export const ORDER_STATUS_ORDER: readonly OrderStatus[] = [
   'confirmado',
   'en preparación',
   'listo',
+  'en camino',
   'entregado',
   'cancelado',
 ];
@@ -62,7 +63,7 @@ export interface StatusBreakdownItem {
 }
 
 export interface ModalityBreakdownItem {
-  readonly key: 'presencial' | 'en línea' | 'desconocida';
+  readonly key: 'presencial' | 'en línea' | 'domicilio' | 'desconocida';
   readonly label: string;
   readonly count: number;
   readonly percentage: number;
@@ -230,11 +231,13 @@ export function computeStatsForScope(
     confirmado: 0,
     'en preparación': 0,
     listo: 0,
+    'en camino': 0,
     entregado: 0,
     cancelado: 0,
   };
   let presencial = 0;
   let enLinea = 0;
+  let domicilio = 0;
   let desconocida = 0;
   let totalRevenue = 0;
 
@@ -247,6 +250,7 @@ export function computeStatsForScope(
     statusCounts[order.estado] = (statusCounts[order.estado] ?? 0) + 1;
     if (order.modalidad === 'presencial') presencial += 1;
     else if (order.modalidad === 'en línea') enLinea += 1;
+    else if (order.modalidad === 'domicilio') domicilio += 1;
     else desconocida += 1;
 
     const payment = paymentByOrder.get(order.id);
@@ -278,6 +282,7 @@ export function computeStatsForScope(
   const modalityDistribution: ModalityDistribution = {
     presencial,
     'en línea': enLinea,
+    domicilio,
     ...(desconocida > 0 ? { desconocida } : {}),
   };
 
@@ -291,7 +296,7 @@ export function computeStatsForScope(
   };
 }
 
-/** Construye el desglose de los 6 estados en orden canónico con su porcentaje. */
+/** Construye el desglose de los 7 estados en orden canónico con su porcentaje. */
 export function buildStatusBreakdown(
   distribution: Partial<Record<OrderStatus, number>> | undefined,
   totalOrders: number,
@@ -307,26 +312,33 @@ export function buildStatusBreakdown(
   });
 }
 
-/** Construye el desglose por modalidad (RF-31). */
+/** Construye el desglose por modalidad, contando domicilio aparte (RF-31, M14). */
 export function buildModalityBreakdown(
   distribution: ModalityDistribution | undefined,
   totalOrders: number,
 ): ModalityBreakdownItem[] {
   const presencial = distribution?.presencial ?? 0;
   const online = distribution?.['en línea'] ?? 0;
+  const delivery = distribution?.domicilio ?? 0;
   const unknown = distribution?.desconocida ?? 0;
   const items: ModalityBreakdownItem[] = [
     {
       key: 'presencial',
-      label: 'Presencial',
+      label: MODALITY_LABELS.presencial,
       count: presencial,
       percentage: totalOrders > 0 ? Math.round((presencial / totalOrders) * 100) : 0,
     },
     {
       key: 'en línea',
-      label: 'En línea',
+      label: MODALITY_LABELS['en línea'],
       count: online,
       percentage: totalOrders > 0 ? Math.round((online / totalOrders) * 100) : 0,
+    },
+    {
+      key: 'domicilio',
+      label: MODALITY_LABELS.domicilio,
+      count: delivery,
+      percentage: totalOrders > 0 ? Math.round((delivery / totalOrders) * 100) : 0,
     },
   ];
   if (unknown > 0) {

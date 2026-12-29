@@ -1,5 +1,6 @@
-import { Action, can, RoleSubject } from '../../core/auth/roles';
+import { Action, can, CARGO_REPARTIDOR, roleOfCargo, RoleSubject } from '../../core/auth/roles';
 import {
+  Modality,
   Order,
   OrderLine,
   OrderStatus,
@@ -11,7 +12,7 @@ import {
 
 /**
  * Reglas del tablero, puras y probadas. Reflejan las de la API (RN-01 a RN-04,
- * RN-10, RN-14, RN-40): el panel solo ofrece lo que el backend va a aceptar.
+ * RN-10, RN-14, RN-40, RN-89 a RN-93): el panel solo ofrece lo que el backend va a aceptar.
  */
 
 export const ACTIVE_STATUSES: readonly OrderStatus[] = [
@@ -19,6 +20,7 @@ export const ACTIVE_STATUSES: readonly OrderStatus[] = [
   'confirmado',
   'en preparación',
   'listo',
+  'en camino',
 ];
 export const FINAL_STATUSES: readonly OrderStatus[] = ['entregado', 'cancelado'];
 
@@ -27,6 +29,7 @@ export const STATUS_LABELS: Record<OrderStatus, string> = {
   confirmado: 'Confirmados',
   'en preparación': 'En preparación',
   listo: 'Listos',
+  'en camino': 'En camino',
   entregado: 'Entregado',
   cancelado: 'Cancelado',
 };
@@ -37,9 +40,30 @@ export const ORDER_STATUS_LABELS: Record<OrderStatus, string> = {
   confirmado: 'Confirmado',
   'en preparación': 'En preparación',
   listo: 'Listo',
+  'en camino': 'En camino',
   entregado: 'Entregado',
   cancelado: 'Cancelado',
 };
+
+/** Etiquetas legibles por modalidad de pedido. */
+export const MODALITY_LABELS: Record<Modality, string> = {
+  presencial: 'Presencial',
+  'en línea': 'En línea',
+  domicilio: 'Domicilio',
+};
+
+/** Aviso de privacidad obligatorio para pedidos a domicilio en el panel (RN-93). */
+export const DELIVERY_ADDRESS_PRIVACY_NOTE = 'La dirección solo la ve el repartidor asignado';
+
+export type OrderStatusTone = 'activo' | 'en-camino' | 'entregado' | 'cancelado';
+
+/** Tono visual canónico para badges/píldoras de estado (siempre acompañado de texto). */
+export function orderStatusTone(status: OrderStatus): OrderStatusTone {
+  if (status === 'cancelado') return 'cancelado';
+  if (status === 'entregado') return 'entregado';
+  if (status === 'en camino') return 'en-camino';
+  return 'activo';
+}
 
 export const PAYMENT_LABELS: Record<PaymentStatus | 'none', string> = {
   none: 'Sin pago',
@@ -77,6 +101,7 @@ export const ORDER_TRANSITIONS: Record<OrderStatus, readonly StatusAction[]> = {
   confirmado: [{ label: 'Iniciar preparación', to: 'en preparación', permission: 'orders.update' }],
   'en preparación': [{ label: 'Marcar listo', to: 'listo', permission: 'orders.update' }],
   listo: [{ label: 'Marcar entregado', to: 'entregado', permission: 'orders.deliver' }],
+  'en camino': [],
   entregado: [],
   cancelado: [],
 };
@@ -89,6 +114,66 @@ export function nextActions(status: OrderStatus): readonly StatusAction[] {
 /** Acciones de avance disponibles para `user` según su permiso (RN-40). */
 export function actionsFor(status: OrderStatus, user: RoleSubject): StatusAction[] {
   return ORDER_TRANSITIONS[status].filter((action) => can(user, action.permission));
+}
+
+/** Indica si el pedido corresponde a envío a domicilio. */
+export function isDeliveryOrder(order: Pick<Order, 'modalidad'>): boolean {
+  return order.modalidad === 'domicilio';
+}
+
+/**
+ * Indica si `user` puede usar la entrega sin código en `order` (RF-98, M14):
+ * - Exige permiso de admin (`orders.deliverWithoutCode`) y `codigo_bloqueado === true`.
+ * - En `domicilio`, además exige estado `'en camino'` y pago aprobado.
+ */
+export function canDeliverWithoutCode(
+  order: Pick<Order, 'modalidad' | 'estado'> & Partial<Pick<Order, 'codigo_bloqueado'>>,
+  payment: Pick<Payment, 'estado'> | undefined,
+  user: RoleSubject | null | undefined,
+): boolean {
+  if (!can(user, 'orders.deliverWithoutCode') || !isPickupCodeLocked(order)) return false;
+  if (order.modalidad === 'domicilio') {
+    return order.estado === 'en camino' && payment?.estado === 'aprobado';
+  }
+  return order.estado === 'listo';
+}
+
+/**
+ * Acciones de avance permitidas en el panel para un pedido concreto (RN-40, M14).
+ * - Un pedido a domicilio `listo` NO ofrece "Marcar entregado" (lo toma el repartidor en la app).
+ * - Un pedido a domicilio `en camino` solo ofrece "Entregar sin código" al admin si tiene
+ *   `codigo_bloqueado` y pago aprobado.
+ */
+export function actionsForOrder(
+  order: Pick<Order, 'modalidad' | 'estado'> & Partial<Pick<Order, 'codigo_bloqueado'>>,
+  user: RoleSubject,
+  payment?: Pick<Payment, 'estado'>,
+): StatusAction[] {
+  if (order.modalidad === 'domicilio') {
+    if (order.estado === 'listo') return [];
+    if (order.estado === 'en camino') {
+      return canDeliverWithoutCode(order, payment, user)
+        ? [
+            {
+              label: 'Entregar sin código',
+              to: 'entregado',
+              permission: 'orders.deliverWithoutCode',
+            },
+          ]
+        : [];
+    }
+  }
+  return actionsFor(order.estado, user);
+}
+
+/** Indica si `user` puede cancelar `order`: en `'en camino'` solo admin; nunca en finales (M14). */
+export function canCancelOrder(
+  order: Pick<Order, 'estado'>,
+  user: RoleSubject | null | undefined,
+): boolean {
+  if (isFinal(order.estado)) return false;
+  if (order.estado === 'en camino') return can(user, 'orders.cancelInTransit');
+  return can(user, 'orders.cancel');
 }
 
 /**
@@ -131,13 +216,15 @@ export function estaDemorado(
 /** Código de retiro de 4 dígitos exigido al entregar pedidos en línea (RF-98). */
 export const PICKUP_CODE_PATTERN = /^\d{4}$/;
 
-/** Indica si el cambio de estado exige pedir código de retiro al cliente (RF-98). */
+/** Indica si el cambio de estado exige pedir código de retiro al cliente (RF-98, M14). */
 export function requiresPickupCode(
   order: Pick<Order, 'modalidad'> & Partial<Pick<Order, 'requiere_codigo'>>,
   to: OrderStatus,
 ): boolean {
   if (to !== 'entregado') return false;
-  return order.requiere_codigo ?? order.modalidad === 'en línea';
+  return (
+    order.requiere_codigo ?? (order.modalidad === 'en línea' || order.modalidad === 'domicilio')
+  );
 }
 
 /** El código de retiro agotó sus intentos y no se puede volver a probar. */
@@ -194,9 +281,19 @@ export function formatNewOrdersNotice(orders: readonly Pick<Order, 'id'>[]): str
   return `${orders.length} pedidos nuevos (${orders.map((o) => `#${o.id}`).join(', ')})`;
 }
 
-/** Se cobra en caja desde confirmado, nunca cancelado, si no hay pago aprobado o reembolsado (RN-10). */
+/**
+ * Se cobra en caja desde confirmado, nunca cancelado ni en camino (en domicilio el repartidor
+ * cobra en efectivo al entregar si falta el pago), si no hay pago aprobado o reembolsado (RN-10, M14).
+ */
 export function isOrderChargeable(order: Order, payment: Payment | undefined): boolean {
-  if (order.estado === 'solicitado' || order.estado === 'cancelado') return false;
+  if (
+    order.estado === 'solicitado' ||
+    order.estado === 'cancelado' ||
+    order.estado === 'en camino'
+  ) {
+    return false;
+  }
+  if (order.modalidad === 'domicilio' && order.estado === 'entregado') return false;
   return !payment || payment.estado === 'pendiente' || payment.estado === 'rechazado';
 }
 
@@ -293,4 +390,90 @@ export function personName(
 
 export function formatMoney(value: number): string {
   return new Intl.NumberFormat('es-EC', { style: 'currency', currency: 'USD' }).format(value);
+}
+
+/** Costo de envío congelado en el pedido (0 si no aplica). */
+export function deliveryCost(order: Partial<Pick<Order, 'costo_envio'>>): number {
+  const value = Number(order.costo_envio ?? 0);
+  return Number.isFinite(value) ? Math.round((value + Number.EPSILON) * 100) / 100 : 0;
+}
+
+/** Subtotal de productos del pedido (sin costo de envío, RN-90). */
+export function orderProductsSubtotal(
+  order: Pick<Order, 'detalles' | 'valor_total'> & Partial<Pick<Order, 'costo_envio'>>,
+): number {
+  if (order.detalles.length > 0) {
+    const sum = order.detalles.reduce((acc, line) => acc + (Number(line.subtotal) || 0), 0);
+    return Math.round((sum + Number.EPSILON) * 100) / 100;
+  }
+  const diff = (Number(order.valor_total) || 0) - deliveryCost(order);
+  return Math.max(0, Math.round((diff + Number.EPSILON) * 100) / 100);
+}
+
+/** Formatea la distancia en km (`2,4 km`) o `—` si no está registrada. */
+export function formatDistanceKm(distanceKm: number | string | null | undefined): string {
+  if (distanceKm === null || distanceKm === undefined || distanceKm === '') return '—';
+  const value = Number(distanceKm);
+  if (!Number.isFinite(value) || value < 0) return '—';
+  const formatted = new Intl.NumberFormat('es-EC', {
+    minimumFractionDigits: 0,
+    maximumFractionDigits: 2,
+  }).format(value);
+  return `${formatted} km`;
+}
+
+export interface CourierCandidate {
+  readonly id: number;
+  readonly nombres: string;
+  readonly apellidos: string;
+  readonly cargo: string | null;
+  readonly sucursal_id: number | null;
+}
+
+/** Nombre visible del repartidor asignado al pedido, o cadena vacía si no tiene. */
+export function courierDisplayName(
+  order: Partial<Pick<Order, 'repartidor' | 'repartidor_id'>>,
+  couriers: readonly Pick<CourierCandidate, 'id' | 'nombres' | 'apellidos'>[] = [],
+): string {
+  const fromOrder = personName(order.repartidor);
+  if (fromOrder) return fromOrder;
+  if (order.repartidor_id != null) {
+    const match = couriers.find((c) => c.id === order.repartidor_id);
+    if (match) return personName(match);
+    return `Repartidor #${order.repartidor_id}`;
+  }
+  return '';
+}
+
+/** Indica si `user` (solo admin) puede asignar o reasignar repartidor en este pedido (M14). */
+export function canAssignCourier(
+  order: Pick<Order, 'modalidad' | 'estado'>,
+  user: RoleSubject | null | undefined,
+): boolean {
+  return (
+    order.modalidad === 'domicilio' &&
+    (order.estado === 'listo' || order.estado === 'en camino') &&
+    can(user, 'orders.assignCourier')
+  );
+}
+
+/** Indica si `user` (solo admin) puede liberar al repartidor: solo en `listo` con repartidor asignado. */
+export function canReleaseCourier(
+  order: Pick<Order, 'modalidad' | 'estado'> & Partial<Pick<Order, 'repartidor_id'>>,
+  user: RoleSubject | null | undefined,
+): boolean {
+  return canAssignCourier(order, user) && order.estado === 'listo' && order.repartidor_id != null;
+}
+
+/** Filtra y ordena los empleados con cargo `repartidor` pertenecientes a la sucursal del pedido. */
+export function couriersForBranch<T extends CourierCandidate>(
+  employees: readonly T[],
+  branchId: number,
+): T[] {
+  return employees
+    .filter((e) => roleOfCargo(e.cargo) === CARGO_REPARTIDOR && e.sucursal_id === branchId)
+    .sort((a, b) => {
+      const last = a.apellidos.localeCompare(b.apellidos, 'es');
+      return last !== 0 ? last : a.nombres.localeCompare(b.nombres, 'es');
+    });
 }

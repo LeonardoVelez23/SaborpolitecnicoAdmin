@@ -3,7 +3,7 @@ import { TestBed } from '@angular/core/testing';
 import { staffUser } from '../../core/auth/testing';
 import { OrdersApi } from './orders-api';
 import { PickupCodeDialog } from './pickup-code-dialog';
-import { order } from './testing';
+import { order, payment } from './testing';
 
 describe('PickupCodeDialog (RF-98)', () => {
   let updateOrder: ReturnType<typeof vi.fn>;
@@ -165,5 +165,21 @@ describe('PickupCodeDialog (RF-98)', () => {
     expect(el.textContent).toContain('Pide a un administrador que entregue este pedido');
     expect(el.textContent).not.toContain('Entregar sin código');
     expect(el.querySelector('#codigo-retiro')).toBeNull();
+  });
+
+  it('en domicilio con codigo_bloqueado exige estado en camino y pago aprobado para entregar sin código', async () => {
+    const fixture = TestBed.createComponent(PickupCodeDialog);
+    fixture.componentRef.setInput(
+      'order',
+      order({ id: 44, modalidad: 'domicilio', estado: 'en camino', codigo_bloqueado: true }),
+    );
+    fixture.componentRef.setInput('user', staffUser({ id: 1, rol: 'admin', cargo: 'admin' }));
+    fixture.componentRef.setInput('payment', payment({ pedido_id: 44, estado: 'pendiente' }));
+    await fixture.whenStable();
+    expect((fixture.nativeElement as HTMLElement).textContent).not.toContain('Entregar sin código');
+
+    fixture.componentRef.setInput('payment', payment({ pedido_id: 44, estado: 'aprobado' }));
+    await fixture.whenStable();
+    expect((fixture.nativeElement as HTMLElement).textContent).toContain('Entregar sin código');
   });
 });

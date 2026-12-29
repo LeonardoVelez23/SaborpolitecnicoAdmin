@@ -19,6 +19,7 @@ export interface PopularProduct {
 export interface ModalityDistribution {
   readonly presencial?: number;
   readonly 'en línea'?: number;
+  readonly domicilio?: number;
   readonly desconocida?: number;
 }
 

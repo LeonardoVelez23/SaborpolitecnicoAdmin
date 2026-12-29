@@ -1,21 +1,32 @@
 import {
+  ACTIVE_STATUSES,
   actionsFor,
+  actionsForOrder,
   advanceChanges,
+  canAssignCourier,
+  canCancelOrder,
+  canDeliverWithoutCode,
+  canReleaseCourier,
   compareByPickup,
+  courierDisplayName,
+  couriersForBranch,
+  deliveryCost,
+  deliverWithoutCodeChanges,
+  estaDemorado,
   findNewRequestedOrders,
+  formatDistanceKm,
   formatElapsed,
   formatNewOrdersNotice,
   formatPickup,
   isOrderChargeable,
+  isPickupCodeLocked,
   lineNote,
   mergeSeenOrderIds,
   nextActions,
   ORDER_TRANSITIONS,
+  orderProductsSubtotal,
   referenceRequired,
   requiresPickupCode,
-  isPickupCodeLocked,
-  deliverWithoutCodeChanges,
-  estaDemorado,
   sanitizePickupCode,
   todayIn,
   urgency,
@@ -30,13 +41,16 @@ describe('reglas del tablero de pedidos', () => {
       'confirmado',
       'en preparación',
       'listo',
+      'en camino',
       'entregado',
       'cancelado',
     ]);
+    expect(ACTIVE_STATUSES).toContain('en camino');
     expect(nextActions('solicitado').map((a) => a.to)).toEqual(['confirmado', 'en preparación']);
     expect(nextActions('confirmado').map((a) => a.to)).toEqual(['en preparación']);
     expect(nextActions('en preparación').map((a) => a.to)).toEqual(['listo']);
     expect(nextActions('listo').map((a) => a.to)).toEqual(['entregado']);
+    expect(nextActions('en camino')).toEqual([]);
     expect(nextActions('entregado')).toEqual([]);
     expect(nextActions('cancelado')).toEqual([]);
   });
@@ -273,5 +287,125 @@ describe('estaDemorado (RF-102)', () => {
     expect(
       estaDemorado(order({ estado: 'confirmado', aviso_demora_en: '2026-11-24T14:10:00Z' })),
     ).toBe(false);
+  });
+});
+
+describe('envíos a domicilio y estado en camino (M14)', () => {
+  const admin = { rol: 'admin' as const, cargo: 'admin' };
+  const cajero = { rol: 'cajero' as const, cargo: 'cajero' };
+  const mesero = { rol: 'mesero' as const, cargo: 'mesero' };
+
+  it('un pedido a domicilio listo NO ofrece entregar a ningún rol', () => {
+    const readyDelivery = order({ modalidad: 'domicilio', estado: 'listo' });
+    expect(actionsForOrder(readyDelivery, admin)).toEqual([]);
+    expect(actionsForOrder(readyDelivery, cajero)).toEqual([]);
+    expect(actionsForOrder(readyDelivery, mesero)).toEqual([]);
+    expect(
+      actionsForOrder(order({ modalidad: 'domicilio', estado: 'confirmado' }), cajero).map(
+        (a) => a.to,
+      ),
+    ).toEqual(['en preparación']);
+  });
+
+  it('en camino solo permite entrega sin código al admin si codigo_bloqueado y pago aprobado', () => {
+    const inTransit = order({
+      modalidad: 'domicilio',
+      estado: 'en camino',
+      codigo_bloqueado: true,
+    });
+    const paid = payment({ estado: 'aprobado' });
+    const pending = payment({ estado: 'pendiente' });
+
+    expect(canDeliverWithoutCode(inTransit, paid, admin)).toBe(true);
+    expect(actionsForOrder(inTransit, admin, paid).map((a) => a.label)).toEqual([
+      'Entregar sin código',
+    ]);
+
+    expect(canDeliverWithoutCode(inTransit, pending, admin)).toBe(false);
+    expect(canDeliverWithoutCode(inTransit, undefined, admin)).toBe(false);
+    expect(canDeliverWithoutCode(inTransit, paid, cajero)).toBe(false);
+    expect(
+      canDeliverWithoutCode(
+        order({ modalidad: 'domicilio', estado: 'en camino', codigo_bloqueado: false }),
+        paid,
+        admin,
+      ),
+    ).toBe(false);
+    expect(
+      canDeliverWithoutCode(
+        order({ modalidad: 'domicilio', estado: 'listo', codigo_bloqueado: true }),
+        paid,
+        admin,
+      ),
+    ).toBe(false);
+  });
+
+  it('cancelar en camino es solo para admin; antes de en camino también cajero', () => {
+    expect(canCancelOrder(order({ estado: 'en camino' }), admin)).toBe(true);
+    expect(canCancelOrder(order({ estado: 'en camino' }), cajero)).toBe(false);
+    expect(canCancelOrder(order({ estado: 'listo' }), cajero)).toBe(true);
+    expect(canCancelOrder(order({ estado: 'entregado' }), admin)).toBe(false);
+  });
+
+  it('cobro en caja de un pedido a domicilio se permite antes de en camino, no en camino', () => {
+    expect(
+      isOrderChargeable(order({ modalidad: 'domicilio', estado: 'confirmado' }), undefined),
+    ).toBe(true);
+    expect(isOrderChargeable(order({ modalidad: 'domicilio', estado: 'listo' }), undefined)).toBe(
+      true,
+    );
+    expect(
+      isOrderChargeable(order({ modalidad: 'domicilio', estado: 'en camino' }), undefined),
+    ).toBe(false);
+    expect(
+      isOrderChargeable(order({ modalidad: 'domicilio', estado: 'entregado' }), undefined),
+    ).toBe(false);
+  });
+
+  it('asignación y liberación de repartidor: solo admin, liberar solo en listo, filtra por sucursal', () => {
+    const readyUnassigned = order({ modalidad: 'domicilio', estado: 'listo', repartidor_id: null });
+    const readyAssigned = order({ modalidad: 'domicilio', estado: 'listo', repartidor_id: 9 });
+    const inTransitAssigned = order({
+      modalidad: 'domicilio',
+      estado: 'en camino',
+      repartidor_id: 9,
+    });
+
+    expect(canAssignCourier(readyUnassigned, admin)).toBe(true);
+    expect(canAssignCourier(inTransitAssigned, admin)).toBe(true);
+    expect(canAssignCourier(readyUnassigned, cajero)).toBe(false);
+    expect(canAssignCourier(order({ modalidad: 'presencial', estado: 'listo' }), admin)).toBe(
+      false,
+    );
+
+    expect(canReleaseCourier(readyAssigned, admin)).toBe(true);
+    expect(canReleaseCourier(readyUnassigned, admin)).toBe(false);
+    expect(canReleaseCourier(inTransitAssigned, admin)).toBe(false);
+    expect(canReleaseCourier(readyAssigned, cajero)).toBe(false);
+
+    const employees = [
+      { id: 1, nombres: 'Ana', apellidos: 'Vega', cargo: 'cajero', sucursal_id: 1 },
+      { id: 2, nombres: 'Pedro', apellidos: 'Zambrano', cargo: 'repartidor', sucursal_id: 1 },
+      { id: 3, nombres: 'Luis', apellidos: 'Alvarado', cargo: 'repartidor', sucursal_id: 1 },
+      { id: 4, nombres: 'Carlos', apellidos: 'Mora', cargo: 'repartidor', sucursal_id: 2 },
+    ];
+    expect(couriersForBranch(employees, 1).map((c) => c.id)).toEqual([3, 2]);
+  });
+
+  it('calcula subtotal, costo de envío, distancia y nombre del repartidor', () => {
+    const o = order({
+      modalidad: 'domicilio',
+      valor_total: 6,
+      costo_envio: 2.5,
+      distancia_km: 2.4,
+      repartidor_id: 9,
+      repartidor: { id: 9, nombres: 'Pedro', apellidos: 'López' },
+    });
+    expect(orderProductsSubtotal(o)).toBe(3.5);
+    expect(deliveryCost(o)).toBe(2.5);
+    expect(formatDistanceKm(o.distancia_km)).toBe('2,4 km');
+    expect(formatDistanceKm(null)).toBe('—');
+    expect(courierDisplayName(o)).toBe('Pedro López');
+    expect(courierDisplayName({ repartidor_id: 9 })).toBe('Repartidor #9');
   });
 });

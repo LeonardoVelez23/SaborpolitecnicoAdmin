@@ -176,7 +176,8 @@ describe('dashboard-rules', () => {
     expect(stats.orderStatusDistribution.entregado).toBe(1);
     expect(stats.orderStatusDistribution.cancelado).toBe(1);
     expect(stats.orderStatusDistribution.listo).toBe(1);
-    expect(stats.modalityDistribution).toEqual({ presencial: 2, 'en línea': 1 });
+    expect(stats.orderStatusDistribution['en camino']).toBe(0);
+    expect(stats.modalityDistribution).toEqual({ presencial: 2, 'en línea': 1, domicilio: 0 });
     // Jugo: 2+2=4, Empanada: 3 (los 10 cancelados no cuentan por RN-13)
     expect(stats.popularProducts.map((p) => [p.nombre, p.totalVendido])).toEqual([
       ['Jugo', 4],
@@ -224,17 +225,36 @@ describe('dashboard-rules', () => {
     expect(chartRevenue.bars[2].height).toBeGreaterThan(chartRevenue.bars[0].height);
   });
 
-  it('calcula porcentajes de estado, modalidad y formatea descripciones de fechas', () => {
-    const statuses = buildStatusBreakdown({ entregado: 3, cancelado: 1 }, 4);
-    expect(statuses).toHaveLength(6);
-    expect(statuses.find((s) => s.status === 'entregado')?.percentage).toBe(75);
+  it('calcula porcentajes de estado (incluye en camino), modalidad (domicilio aparte) y formatea fechas', () => {
+    const statuses = buildStatusBreakdown({ entregado: 2, 'en camino': 1, cancelado: 1 }, 4);
+    expect(statuses).toHaveLength(7);
+    expect(statuses.find((s) => s.status === 'entregado')?.percentage).toBe(50);
+    expect(statuses.find((s) => s.status === 'en camino')).toEqual({
+      status: 'en camino',
+      label: 'En camino',
+      count: 1,
+      percentage: 25,
+    });
     expect(statuses.find((s) => s.status === 'cancelado')?.percentage).toBe(25);
 
-    const modalities = buildModalityBreakdown({ presencial: 3, 'en línea': 1 }, 4);
-    expect(modalities.map((m) => [m.label, m.percentage])).toEqual([
-      ['Presencial', 75],
-      ['En línea', 25],
+    const modalities = buildModalityBreakdown({ presencial: 2, 'en línea': 1, domicilio: 1 }, 4);
+    expect(modalities.map((m) => [m.label, m.count, m.percentage])).toEqual([
+      ['Presencial', 2, 50],
+      ['En línea', 1, 25],
+      ['Domicilio', 1, 25],
     ]);
+
+    const scoped = computeStatsForScope(
+      [
+        order({ id: 1, fecha: '2026-11-24', modalidad: 'domicilio', estado: 'en camino' }),
+        order({ id: 2, fecha: '2026-11-24', modalidad: 'presencial', estado: 'entregado' }),
+      ],
+      [],
+      { desde: '2026-11-24', hasta: '2026-11-24' },
+    );
+    expect(scoped.modalityDistribution).toEqual({ presencial: 1, 'en línea': 0, domicilio: 1 });
+    expect(scoped.modalityDistribution.desconocida).toBeUndefined();
+    expect(scoped.orderStatusDistribution['en camino']).toBe(1);
 
     expect(formatShortDate('2026-12-02')).toBe('2 dic');
     expect(formatPeriodDescription('all', {})).toBe('Todo el histórico');

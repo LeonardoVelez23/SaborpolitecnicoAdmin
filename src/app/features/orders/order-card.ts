@@ -1,15 +1,20 @@
 import { ChangeDetectionStrategy, Component, computed, input, output, signal } from '@angular/core';
 import { can, RoleSubject } from '../../core/auth/roles';
 import {
-  actionsFor,
+  actionsForOrder,
+  canCancelOrder,
+  courierDisplayName,
   elapsedMinutes,
+  estaDemorado,
   formatElapsed,
   formatMoney,
   formatPickup,
-  estaDemorado,
+  isDeliveryOrder,
   isFinal,
   isOrderChargeable,
   lineNote,
+  MODALITY_LABELS,
+  ORDER_STATUS_LABELS,
   PAYMENT_LABELS,
   personName,
   StatusAction,
@@ -37,6 +42,7 @@ export class OrderCard {
   readonly cancel = output<void>();
   readonly charge = output<void>();
   readonly assignMe = output<AssignField>();
+  readonly viewDetail = output<void>();
 
   protected readonly confirmingCancel = signal(false);
 
@@ -45,6 +51,21 @@ export class OrderCard {
   protected readonly urgency = computed(() =>
     isFinal(this.order().estado) ? 'normal' : urgency(this.minutes()),
   );
+  protected readonly isDelivery = computed(() => isDeliveryOrder(this.order()));
+  protected readonly inTransit = computed(() => this.order().estado === 'en camino');
+  protected readonly modalityLabel = computed(() => MODALITY_LABELS[this.order().modalidad]);
+  protected readonly modalityClass = computed(() => {
+    const m = this.order().modalidad;
+    return m === 'domicilio' ? 'domicilio' : m === 'en línea' ? 'en-linea' : 'presencial';
+  });
+  protected readonly statusLabel = computed(() => ORDER_STATUS_LABELS[this.order().estado]);
+  protected readonly courierName = computed(() => courierDisplayName(this.order()));
+  protected readonly deliveryReadyNotice = computed(() => {
+    const o = this.order();
+    if (!isDeliveryOrder(o) || o.estado !== 'listo') return undefined;
+    const name = this.courierName();
+    return name ? `Repartidor: ${name}` : 'Esperando repartidor';
+  });
   protected readonly pickup = computed(() =>
     formatPickup(this.order().hora_retiro, new Date(this.now())),
   );
@@ -63,10 +84,10 @@ export class OrderCard {
   protected readonly canUpdate = computed(
     () => can(this.user(), 'orders.update') && !isFinal(this.order().estado),
   );
-  protected readonly actions = computed(() => actionsFor(this.order().estado, this.user()));
-  protected readonly canCancel = computed(
-    () => can(this.user(), 'orders.cancel') && !isFinal(this.order().estado),
+  protected readonly actions = computed(() =>
+    actionsForOrder(this.order(), this.user(), this.payment()),
   );
+  protected readonly canCancel = computed(() => canCancelOrder(this.order(), this.user()));
   protected readonly canCharge = computed(
     () => can(this.user(), 'orders.charge') && isOrderChargeable(this.order(), this.payment()),
   );

@@ -80,3 +80,16 @@
 .schedule__closed {
   font-size: 0.875rem;
 }
+
+.delivery {
+  padding-top: 0.75rem;
+  border-top: 1px solid var(--sh-border);
+}
+
+.delivery__grid {
+  margin-top: 0.5rem;
+}
+
+.delivery__grid .field {
+  margin-bottom: 0.75rem;
+}
