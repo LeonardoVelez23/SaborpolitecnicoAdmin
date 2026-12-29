@@ -5,15 +5,16 @@ import {
   AccessScope,
   can,
   CARGO_ADMIN_RESTAURANTE,
+  CARGO_REPARTIDOR,
   CARGO_SUPERADMIN,
   ELEVATED_CARGO_LABELS,
+  EmployeeRole,
   ROLE_LABELS,
   roleOfCargo,
   RoleSubject,
   SCOPE_RANK,
   scopeOf,
   scopeOfCargo,
-  StaffRole,
 } from '../../core/auth/roles';
 import { BranchOption } from '../../core/branches/branch-directory-api';
 import { Employee, EmployeeCreateInput, EmployeeUpdateInput, RestaurantOption } from './users-api';
@@ -27,12 +28,12 @@ export interface ActorSubject extends RoleSubject {
 export interface CargoOption {
   readonly value: string;
   readonly label: string;
-  readonly role: StaffRole;
+  readonly role: EmployeeRole;
   readonly scope: Exclude<AccessScope, 'none'>;
   readonly scopeLabel: string;
 }
 
-/** Cargos estándar ordenados de menor a mayor alcance (RN-21, RN-24). */
+/** Cargos estándar ordenados de menor a mayor alcance (RN-21, RN-24, M14). */
 export const CARGO_OPTIONS: readonly CargoOption[] = [
   { value: 'cajero', label: 'Cajero', role: 'cajero', scope: 'branch', scopeLabel: 'Sucursal' },
   { value: 'mesero', label: 'Mesero', role: 'mesero', scope: 'branch', scopeLabel: 'Sucursal' },
@@ -40,6 +41,13 @@ export const CARGO_OPTIONS: readonly CargoOption[] = [
     value: 'cocinero',
     label: 'Cocinero',
     role: 'cocinero',
+    scope: 'branch',
+    scopeLabel: 'Sucursal',
+  },
+  {
+    value: CARGO_REPARTIDOR,
+    label: 'Repartidor',
+    role: 'repartidor',
     scope: 'branch',
     scopeLabel: 'Sucursal',
   },

@@ -5,11 +5,12 @@
 >
   <header class="card__head">
     <h3 [id]="'pedido-' + order().id">#{{ order().id }}</h3>
-    <span class="chip">{{ order().modalidad === 'presencial' ? 'Presencial' : 'En línea' }}</span>
+    <span [class]="'chip chip--' + modalityClass()">{{ modalityLabel() }}</span>
+    @if (inTransit()) {
+      <span class="status-tag status-tag--en-camino">{{ statusLabel() }}</span>
+    }
     @if (delayed()) {
-      <span class="delay-tag" role="status">
-        <span aria-hidden="true">⚠</span> Demorado
-      </span>
+      <span class="delay-tag" role="status"> <span aria-hidden="true">⚠</span> Demorado </span>
     }
     <span class="card__time" [attr.title]="order().fecha + ' ' + order().hora">{{
       elapsed()
@@ -17,9 +18,15 @@
   </header>
 
   <p class="card__client">{{ clientName() }}</p>
-  <p class="card__pickup" [class.card__pickup--asap]="asap()">
-    <span class="card__pickup-label">Retiro</span> {{ pickup() }}
-  </p>
+  @if (!isDelivery()) {
+    <p class="card__pickup" [class.card__pickup--asap]="asap()">
+      <span class="card__pickup-label">Retiro</span> {{ pickup() }}
+    </p>
+  } @else if (deliveryReadyNotice(); as readyText) {
+    <p class="card__delivery-status" role="status">{{ readyText }}</p>
+  } @else if (inTransit() && courierName()) {
+    <p class="card__delivery-status">Repartidor: {{ courierName() }}</p>
+  }
 
   <ul class="card__lines">
     @for (line of order().detalles; track line.id) {
@@ -81,47 +88,53 @@
     </div>
   </dl>
 
-  @if (actions().length || canCharge() || canCancel()) {
-    <div class="card__actions">
-      @if (confirmingCancel()) {
-        <p class="card__confirm" role="alert">
-          ¿Cancelar el pedido #{{ order().id }}? Se devuelve el stock.
-        </p>
-        <button type="button" class="btn btn--danger" [disabled]="busy()" (click)="confirmCancel()">
-          Sí, cancelar
+  <div class="card__actions">
+    @if (confirmingCancel()) {
+      <p class="card__confirm" role="alert">
+        ¿Cancelar el pedido #{{ order().id }}? Se devuelve el stock.
+      </p>
+      <button type="button" class="btn btn--danger" [disabled]="busy()" (click)="confirmCancel()">
+        Sí, cancelar
+      </button>
+      <button type="button" class="btn btn--ghost" (click)="confirmingCancel.set(false)">No</button>
+    } @else {
+      @for (action of actions(); track action.to; let first = $first) {
+        <button
+          type="button"
+          class="btn"
+          [class.btn--primary]="first"
+          [class.btn--ghost]="!first"
+          [disabled]="busy()"
+          (click)="advance.emit(action)"
+        >
+          {{ busy() && first ? 'Guardando…' : action.label }}
         </button>
-        <button type="button" class="btn btn--ghost" (click)="confirmingCancel.set(false)">
-          No
-        </button>
-      } @else {
-        @for (action of actions(); track action.to; let first = $first) {
-          <button
-            type="button"
-            class="btn"
-            [class.btn--primary]="first"
-            [class.btn--ghost]="!first"
-            [disabled]="busy()"
-            (click)="advance.emit(action)"
-          >
-            {{ busy() && first ? 'Guardando…' : action.label }}
-          </button>
-        }
-        @if (canCharge()) {
-          <button type="button" class="btn btn--ghost" [disabled]="busy()" (click)="charge.emit()">
-            Cobrar
-          </button>
-        }
-        @if (canCancel()) {
-          <button
-            type="button"
-            class="link-button link-button--danger"
-            [disabled]="busy()"
-            (click)="requestCancel()"
-          >
-            Cancelar
-          </button>
-        }
       }
-    </div>
-  }
+      @if (canCharge()) {
+        <button type="button" class="btn btn--ghost" [disabled]="busy()" (click)="charge.emit()">
+          Cobrar
+        </button>
+      }
+      @if (canCancel()) {
+        <button
+          type="button"
+          class="link-button link-button--danger card__link-action"
+          [disabled]="busy()"
+          (click)="requestCancel()"
+        >
+          Cancelar
+        </button>
+      }
+      <button
+        type="button"
+        class="link-button card__link-action card__detail-btn"
+        [attr.data-order-detail]="order().id"
+        [attr.aria-label]="'Ver detalle del pedido #' + order().id"
+        [disabled]="busy()"
+        (click)="viewDetail.emit()"
+      >
+        Ver detalle
+      </button>
+    }
+  </div>
 </article>

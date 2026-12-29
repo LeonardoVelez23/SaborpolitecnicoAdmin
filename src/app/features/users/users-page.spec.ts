@@ -286,6 +286,50 @@ describe('UsersPage', () => {
     expect(el.textContent).toContain('Tarde');
   });
 
+  it('permite crear y editar un empleado con cargo repartidor (nivel sucursal)', async () => {
+    const { fixture, el } = await render(
+      { id: 99, rol: 'admin', cargo: 'admin', restaurante_id: 1, sucursal_id: 10 },
+      { employees: [EMPLOYEES[1]] },
+    );
+
+    el.querySelector<HTMLButtonElement>('[data-user-action="create"]')!.click();
+    await fixture.whenStable();
+
+    const cargoOptions = [...el.querySelectorAll<HTMLOptionElement>('#u-cargo option')];
+    const repOpt = cargoOptions.find((o) => o.value === 'repartidor');
+    expect(repOpt?.textContent).toContain('Repartidor (Sucursal)');
+
+    type(el, '#u-nombres', 'Diego');
+    type(el, '#u-apellidos', 'Paredes');
+    type(el, '#u-identificacion', '1788990011');
+    type(el, '#u-correo', 'diego@example.com');
+    select(el, '#u-cargo', 'repartidor');
+    type(el, '#u-contrasenia', 'Reparto1!');
+    el.querySelector<HTMLFormElement>('dialog form')!.dispatchEvent(new Event('submit'));
+
+    const req = backend.expectOne(`${API}/empleados`);
+    expect(req.request.method).toBe('POST');
+    expect(req.request.body.cargo).toBe('repartidor');
+    req.flush({
+      success: true,
+      data: {
+        id: 15,
+        identificacion: '1788990011',
+        nombres: 'Diego',
+        apellidos: 'Paredes',
+        correo_electronico: 'diego@example.com',
+        telefono: null,
+        cargo: 'repartidor',
+        turno_trabajo: null,
+        restaurante_id: 1,
+        sucursal_id: 10,
+      },
+    });
+    await fixture.whenStable();
+    expect(el.textContent).toContain('Diego Paredes');
+    expect(el.textContent).toContain('Repartidor');
+  });
+
   it('muestra error 409 duplicado en role="alert" y junto al campo afectado', async () => {
     const { fixture, el } = await render(
       { id: 99, rol: 'admin', cargo: 'admin', restaurante_id: 1, sucursal_id: 10 },

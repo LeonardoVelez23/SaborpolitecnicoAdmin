@@ -1,11 +1,14 @@
 import {
   BranchDraft,
+  deliveryFromManagedBranch,
   draftToSchedule,
+  EMPTY_DELIVERY_DRAFT,
   formatBranchPauseLabel,
   formatCoordinates,
   formatOrdersPausedNotice,
   formatPauseTime,
   googleMapsPlaceUrl,
+  hasValidCoordinates,
   isBranchPaused,
   isValidPauseMinutes,
   parseCoordinatePair,
@@ -14,7 +17,9 @@ import {
   toBranchCreate,
   toBranchUpdate,
   toCoordinatePayload,
+  toDeliveryPayload,
   validateCoordinatePair,
+  validateDeliveryConfig,
   validateGooglePlaceId,
   validatePauseInput,
   validatePauseReason,
@@ -125,6 +130,7 @@ describe('branch-rules: payloads de creación y edición', () => {
     activa: true,
     latitud: ' -0.180653 ',
     longitud: ' -78.467834 ',
+    ...EMPTY_DELIVERY_DRAFT,
   };
 
   it('toBranchCreate recorta textos, incluye restaurante_id solo cuando corresponde y omite opcionales vacíos', () => {
@@ -168,17 +174,43 @@ describe('branch-rules: payloads de creación y edición', () => {
     expect('google_place_id' in minimal).toBe(false);
   });
 
-  it('toBranchUpdate envía solo teléfono y horario sin fullEdit, y todos los campos con fullEdit', () => {
+  it('toBranchUpdate envía solo teléfono, horario y envio_* sin fullEdit, y todos los campos con fullEdit', () => {
     const horario = { martes: [['09:00', '18:00']] as [string, string][] };
+    const withDelivery: BranchDraft = {
+      ...baseDraft,
+      envio_activo: true,
+      envio_radio_km: '4.5',
+      envio_costo: '2.5',
+      envio_minimo: '10',
+      envio_minutos_extra: '20',
+    };
 
-    expect(toBranchUpdate(baseDraft, horario, false)).toEqual({
+    const branchAdminPayload = toBranchUpdate(withDelivery, horario, false);
+    expect(branchAdminPayload).toEqual({
       telefono: '099111222',
       horario,
+      envio_activo: true,
+      envio_radio_km: 4.5,
+      envio_costo: 2.5,
+      envio_minimo: 10,
+      envio_minutos_extra: 20,
     });
+    expect('nombre' in branchAdminPayload).toBe(false);
+    expect('direccion' in branchAdminPayload).toBe(false);
+    expect('latitud' in branchAdminPayload).toBe(false);
+    expect('longitud' in branchAdminPayload).toBe(false);
+    expect('activa' in branchAdminPayload).toBe(false);
+    expect('payphone_store_id' in branchAdminPayload).toBe(false);
+    expect('google_place_id' in branchAdminPayload).toBe(false);
 
     expect(toBranchUpdate({ ...baseDraft, telefono: '   ' }, null, false)).toEqual({
       telefono: null,
       horario: null,
+      envio_activo: false,
+      envio_radio_km: null,
+      envio_costo: 0,
+      envio_minimo: 0,
+      envio_minutos_extra: 0,
     });
 
     expect(toBranchUpdate(baseDraft, horario, true)).toEqual({
@@ -191,6 +223,11 @@ describe('branch-rules: payloads de creación y edición', () => {
       horario,
       latitud: -0.180653,
       longitud: -78.467834,
+      envio_activo: false,
+      envio_radio_km: null,
+      envio_costo: 0,
+      envio_minimo: 0,
+      envio_minutos_extra: 0,
     });
 
     expect(
@@ -216,6 +253,109 @@ describe('branch-rules: payloads de creación y edición', () => {
       horario: null,
       latitud: null,
       longitud: null,
+      envio_activo: false,
+      envio_radio_km: null,
+      envio_costo: 0,
+      envio_minimo: 0,
+      envio_minutos_extra: 0,
+    });
+  });
+});
+
+describe('branch-rules: envíos a domicilio (M14)', () => {
+  it('exige ubicación y radio al activar envíos a domicilio', () => {
+    expect(hasValidCoordinates('', '')).toBe(false);
+    expect(hasValidCoordinates('-0.18', '')).toBe(false);
+    expect(hasValidCoordinates('95', '-78.46')).toBe(false);
+    expect(hasValidCoordinates('-0.180653', '-78.467834')).toBe(true);
+
+    const noLocationNoRadius = validateDeliveryConfig(
+      {
+        envio_activo: true,
+        envio_radio_km: '',
+        envio_costo: '0',
+        envio_minimo: '0',
+        envio_minutos_extra: '0',
+      },
+      false,
+    );
+    expect(noLocationNoRadius.envio_activo).toContain('ubicación');
+    expect(noLocationNoRadius.envio_radio_km).toContain('0,1 y 50');
+
+    const valid = validateDeliveryConfig(
+      {
+        envio_activo: true,
+        envio_radio_km: '0.1',
+        envio_costo: '0',
+        envio_minimo: '1000',
+        envio_minutos_extra: '180',
+      },
+      true,
+    );
+    expect(valid).toEqual({});
+  });
+
+  it('valida rangos de radio (0.1..50), costo y mínimo (0..1000) y minutos extra entero (0..180)', () => {
+    expect(
+      validateDeliveryConfig(
+        {
+          envio_activo: true,
+          envio_radio_km: '0.09',
+          envio_costo: '-1',
+          envio_minimo: '1000.01',
+          envio_minutos_extra: '15.5',
+        },
+        true,
+      ),
+    ).toEqual({
+      envio_radio_km: expect.stringContaining('0,1 y 50'),
+      envio_costo: expect.stringContaining('0 y 1000'),
+      envio_minimo: expect.stringContaining('0 y 1000'),
+      envio_minutos_extra: expect.stringContaining('entero'),
+    });
+
+    expect(
+      validateDeliveryConfig(
+        {
+          envio_activo: false,
+          envio_radio_km: '50.1',
+          envio_costo: '1001',
+          envio_minimo: 'abc',
+          envio_minutos_extra: '181',
+        },
+        false,
+      ),
+    ).toEqual({
+      envio_radio_km: expect.stringContaining('0,1 y 50'),
+      envio_costo: expect.stringContaining('0 y 1000'),
+      envio_minimo: expect.stringContaining('0 y 1000'),
+      envio_minutos_extra: expect.stringContaining('0 y 180'),
+    });
+
+    expect(validateDeliveryConfig(EMPTY_DELIVERY_DRAFT, false)).toEqual({});
+  });
+
+  it('lee solo campos envio_* de gestión y convierte a payload numérico', () => {
+    const draft = deliveryFromManagedBranch({
+      envio_activo: true,
+      envio_radio_km: 5.5,
+      envio_costo: 1.5,
+      envio_minimo: 8,
+      envio_minutos_extra: 25,
+    });
+    expect(draft).toEqual({
+      envio_activo: true,
+      envio_radio_km: '5.5',
+      envio_costo: '1.5',
+      envio_minimo: '8',
+      envio_minutos_extra: '25',
+    });
+    expect(toDeliveryPayload(draft)).toEqual({
+      envio_activo: true,
+      envio_radio_km: 5.5,
+      envio_costo: 1.5,
+      envio_minimo: 8,
+      envio_minutos_extra: 25,
     });
   });
 });

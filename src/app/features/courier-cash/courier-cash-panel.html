@@ -1,0 +1,87 @@
+<section class="panel" aria-labelledby="cobros-repartidores-titulo">
+  <h2 id="cobros-repartidores-titulo">Efectivo de repartidores</h2>
+  <p class="subtitle">
+    Lo que cada repartidor cobró al entregar, para el cierre de caja. No incluye lo cobrado en caja.
+  </p>
+
+  <div class="tools">
+    <div class="field">
+      <label for="cobros-desde">Cobros desde</label>
+      <input
+        id="cobros-desde"
+        type="date"
+        [value]="from()"
+        [attr.aria-invalid]="!!rangeError()"
+        (input)="setFrom($any($event.target).value)"
+      />
+    </div>
+    <div class="field">
+      <label for="cobros-hasta">Cobros hasta</label>
+      <input
+        id="cobros-hasta"
+        type="date"
+        [value]="to()"
+        [attr.aria-invalid]="!!rangeError()"
+        (input)="setTo($any($event.target).value)"
+      />
+    </div>
+    <button
+      type="button"
+      class="btn btn--ghost"
+      [disabled]="loading() || !!rangeError()"
+      [attr.aria-busy]="loading()"
+      (click)="load()"
+    >
+      {{ loading() ? 'Consultando…' : 'Ver cobros' }}
+    </button>
+  </div>
+
+  @if (rangeError(); as message) {
+    <p class="field__error" role="alert">{{ message }}</p>
+  }
+  @if (error(); as message) {
+    <p class="banner banner--error" role="alert">{{ message }}</p>
+  }
+
+  @if (summary() && !rows().length) {
+    <p class="empty" role="status">Ningún repartidor cobró en efectivo en esas fechas.</p>
+  }
+
+  @if (rows().length) {
+    <div class="table-wrap">
+      <table>
+        <caption class="sr-only">
+          Efectivo cobrado por cada repartidor
+        </caption>
+        <thead>
+          <tr>
+            <th scope="col">Repartidor</th>
+            @if (showBranch()) {
+              <th scope="col">Sucursal</th>
+            }
+            <th scope="col" class="num">Pedidos cobrados</th>
+            <th scope="col" class="num">Efectivo</th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (row of rows(); track row.repartidor.id + '-' + row.sucursal_id) {
+            <tr>
+              <td>{{ row.repartidor.nombres }} {{ row.repartidor.apellidos }}</td>
+              @if (showBranch()) {
+                <td>{{ branchName(row) }}</td>
+              }
+              <td class="num">{{ row.cobros }}</td>
+              <td class="num">{{ formatMoney(row.total) }}</td>
+            </tr>
+          }
+        </tbody>
+        <tfoot>
+          <tr>
+            <th scope="row" [attr.colspan]="showBranch() ? 3 : 2">Total</th>
+            <td class="num total">{{ formatMoney(total()) }}</td>
+          </tr>
+        </tfoot>
+      </table>
+    </div>
+  }
+</section>

@@ -36,6 +36,12 @@ export interface ManagedBranch {
   pausada_hasta?: string | null;
   /** Motivo opcional de la pausa vigente (máx. 80 caracteres, RF-100). */
   motivo_pausa?: string | null;
+  /** Configuración de envíos a domicilio desde gestión (`GET /sucursales/gestion`, M14). */
+  envio_activo?: boolean;
+  envio_radio_km?: number | null;
+  envio_costo?: number | null;
+  envio_minimo?: number | null;
+  envio_minutos_extra?: number | null;
 }
 
 export type PauseMinutes = 10 | 20 | 30 | 60;
@@ -56,6 +62,11 @@ export interface BranchCreateInput {
   google_place_id?: string;
   latitud: number | null;
   longitud: number | null;
+  envio_activo?: boolean;
+  envio_radio_km?: number | null;
+  envio_costo?: number;
+  envio_minimo?: number;
+  envio_minutos_extra?: number;
 }
 
 export interface BranchUpdateInput {
@@ -68,6 +79,11 @@ export interface BranchUpdateInput {
   google_place_id?: string | null;
   latitud?: number | null;
   longitud?: number | null;
+  envio_activo?: boolean;
+  envio_radio_km?: number | null;
+  envio_costo?: number;
+  envio_minimo?: number;
+  envio_minutos_extra?: number;
 }
 
 /** Sucursales y restaurantes de gestión (RF-35, RF-36). */

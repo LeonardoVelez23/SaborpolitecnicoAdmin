@@ -1,5 +1,11 @@
-/** Roles del personal (el backend los deriva del cargo). */
+/** Roles del personal con acceso al panel web (el backend los deriva del cargo). */
 export type StaffRole = 'admin' | 'empleado' | 'cajero' | 'cocinero' | 'mesero';
+
+/** Rol de reparto: trabaja desde la app móvil, sin acceso al panel web (M14). */
+export type CourierRole = 'repartidor';
+
+/** Todos los roles derivables del cargo de un empleado (incluye reparto). */
+export type EmployeeRole = StaffRole | CourierRole;
 
 /** Niveles de alcance del personal (espejo de `nivelDeCargo` en el backend, RN-21). */
 export type AccessScope = 'platform' | 'restaurant' | 'branch' | 'none';
@@ -10,9 +16,10 @@ export interface RoleSubject {
   readonly cargo?: string | null;
 }
 
-/** Cargos con alcance mayor que una sucursal (DERCAS 12, `backend/src/utils/roles.js`). */
+/** Cargos especiales conocidos en el backend (`backend/src/utils/roles.js`). */
 export const CARGO_SUPERADMIN = 'superadmin';
 export const CARGO_ADMIN_RESTAURANTE = 'admin_restaurante';
+export const CARGO_REPARTIDOR = 'repartidor';
 
 /** Jerarquía numérica de alcances (espejo de `ORDEN_NIVEL` en el backend, RN-24). */
 export const SCOPE_RANK: Readonly<Record<AccessScope, number>> = {
@@ -30,8 +37,8 @@ export function scopeOfCargo(cargo: string | null | undefined): Exclude<AccessSc
   return 'branch';
 }
 
-/** Rol derivado de un cargo (espejo de `rolDeCargo` en el backend, RF-03). */
-export function roleOfCargo(cargo: string | null | undefined): StaffRole {
+/** Rol derivado de un cargo (espejo de `rolDeCargo` en el backend, RF-03, M14). */
+export function roleOfCargo(cargo: string | null | undefined): EmployeeRole {
   const normalized = cargo?.trim().toLowerCase() ?? '';
   if (
     normalized === 'admin' ||
@@ -40,6 +47,9 @@ export function roleOfCargo(cargo: string | null | undefined): StaffRole {
     normalized === CARGO_ADMIN_RESTAURANTE
   ) {
     return 'admin';
+  }
+  if (normalized === CARGO_REPARTIDOR) {
+    return 'repartidor';
   }
   if (normalized === 'mesero' || normalized === 'cajero' || normalized === 'cocinero') {
     return normalized;
@@ -59,12 +69,23 @@ export function isStaffRole(rol: unknown): rol is StaffRole {
   return typeof rol === 'string' && (STAFF_ROLES as readonly string[]).includes(rol);
 }
 
+/** Indica si el rol corresponde a un repartidor (sin acceso al panel web). */
+export function isCourierRole(rol: unknown): rol is CourierRole {
+  return typeof rol === 'string' && rol.trim().toLowerCase() === CARGO_REPARTIDOR;
+}
+
 export const ROLE_LABELS: Record<StaffRole, string> = {
   admin: 'Administrador',
   empleado: 'Empleado',
   cajero: 'Cajero',
   cocinero: 'Cocinero',
   mesero: 'Mesero',
+};
+
+/** Etiquetas de todos los roles derivables de cargo, incluido `repartidor`. */
+export const EMPLOYEE_ROLE_LABELS: Record<EmployeeRole, string> = {
+  ...ROLE_LABELS,
+  repartidor: 'Repartidor',
 };
 
 /** Etiquetas de los cargos con alcance mayor al de sucursal. */
@@ -156,6 +177,8 @@ export const PERMISSIONS = {
   'orders.deliver': { roles: ENTREGA_PEDIDOS_ROLES },
   'orders.deliverWithoutCode': { roles: ADMIN_ROLES },
   'orders.cancel': { roles: GESTION },
+  'orders.cancelInTransit': { roles: ADMIN_ROLES },
+  'orders.assignCourier': { roles: ADMIN_ROLES },
   'orders.charge': { roles: GESTION },
   'orders.prepare': { roles: COCINA_ROLES },
   'orders.delete': { roles: ADMIN_ROLES },

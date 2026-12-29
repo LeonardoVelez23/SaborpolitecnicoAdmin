@@ -16,12 +16,13 @@ import { errorMessage } from '../../core/api/api';
 import { can, RoleSubject } from '../../core/auth/roles';
 import {
   advanceChanges,
+  canDeliverWithoutCode,
   deliverWithoutCodeChanges,
   isPickupCodeLocked,
   sanitizePickupCode,
   validatePickupCode,
 } from './order-rules';
-import { Order, OrdersApi } from './orders-api';
+import { Order, OrdersApi, Payment } from './orders-api';
 
 /** Diálogo para solicitar el código de retiro de 4 dígitos al entregar un pedido en línea (RF-98). */
 @Component({
@@ -34,10 +35,11 @@ import { Order, OrdersApi } from './orders-api';
 export class PickupCodeDialog {
   private readonly api = inject(OrdersApi);
   private readonly dialog = viewChild.required<ElementRef<HTMLDialogElement>>('dialog');
-  private readonly codeInput = viewChild.required<ElementRef<HTMLInputElement>>('codeInput');
+  private readonly codeInput = viewChild<ElementRef<HTMLInputElement>>('codeInput');
 
   readonly order = input.required<Order>();
   readonly user = input.required<{ id: number } & RoleSubject>();
+  readonly payment = input<Payment | undefined>(undefined);
 
   readonly delivered = output<Order>();
   readonly closed = output<void>();
@@ -50,7 +52,13 @@ export class PickupCodeDialog {
   protected readonly locked = computed(
     () => this.lockedByResponse() || isPickupCodeLocked(this.order()),
   );
-  protected readonly canBypass = computed(() => can(this.user(), 'orders.deliverWithoutCode'));
+  protected readonly canBypass = computed(() => {
+    const target = this.order();
+    if (target.modalidad === 'domicilio') {
+      return canDeliverWithoutCode(target, this.payment(), this.user());
+    }
+    return can(this.user(), 'orders.deliverWithoutCode');
+  });
   protected readonly confirmingBypass = signal(false);
 
   protected readonly model = signal({ code: '' });
@@ -65,8 +73,14 @@ export class PickupCodeDialog {
 
   constructor() {
     afterNextRender(() => {
-      this.dialog().nativeElement.showModal?.();
-      this.codeInput().nativeElement.focus();
+      const el = this.dialog().nativeElement;
+      el.showModal?.();
+      const input = this.codeInput()?.nativeElement;
+      if (input) {
+        input.focus();
+      } else {
+        el.querySelector<HTMLElement>('button.btn--primary, button.btn--ghost')?.focus();
+      }
     });
   }
 
@@ -99,9 +113,9 @@ export class PickupCodeDialog {
         }
         this.error.set(errorMessage(e));
         if (this.locked()) return;
-        const inputEl = this.codeInput().nativeElement;
-        inputEl.focus();
-        inputEl.select?.();
+        const inputEl = this.codeInput()?.nativeElement;
+        inputEl?.focus();
+        inputEl?.select?.();
       } finally {
         this.busy.set(false);
       }

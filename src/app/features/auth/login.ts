@@ -10,6 +10,8 @@ import { SessionStore } from '../../core/auth/session-store';
 export const CLIENT_NOT_ALLOWED =
   'Este panel es solo para el personal. Usa la app SaborHub para hacer pedidos.';
 
+export const COURIER_NOT_ALLOWED = 'Los repartidores trabajan desde la app SaborHub';
+
 /** Inicio de sesión del personal (RF-02, RF-03). */
 @Component({
   selector: 'sh-login',
@@ -49,6 +51,10 @@ export class Login implements OnInit {
       try {
         const { identifier, password } = this.model();
         const result = await this.authApi.login(identifier, password);
+        if (result.kind === 'courier') {
+          this.error.set(COURIER_NOT_ALLOWED);
+          return;
+        }
         if (result.kind === 'client') {
           this.error.set(CLIENT_NOT_ALLOWED);
           return;

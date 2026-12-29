@@ -2,19 +2,26 @@ import {
   BranchCreateInput,
   BranchUpdateInput,
   DayKey,
+  ManagedBranch,
   PauseMinutes,
   Schedule,
   TimeRange,
 } from './branches-api';
 
-/** Reglas puras de sucursales: coordenadas y horario (RF-36). */
+/** Reglas puras de sucursales: coordenadas, horario, envíos a domicilio y pausa (RF-36, RF-100, M14). */
 
 export const COORDINATES_HELP =
   'En Google Maps, mantén presionado el local y copia las coordenadas';
 
 export const MAX_COORDINATE_DECIMALS = 6;
+export const DELIVERY_RADIUS_MIN_KM = 0.1;
+export const DELIVERY_RADIUS_MAX_KM = 50;
+export const DELIVERY_MONEY_MAX = 1000;
+export const DELIVERY_EXTRA_MINUTES_MAX = 180;
 
 const NUMBER_PATTERN = /^[+-]?\d+(?:\.\d+)?$/;
+const UNSIGNED_DECIMAL_PATTERN = /^\d+(?:\.\d+)?$/;
+const UNSIGNED_INT_PATTERN = /^\d+$/;
 const TIME_PATTERN = /^\d{2}:\d{2}$/;
 
 export const DAYS: readonly { key: DayKey; label: string }[] = [
@@ -46,7 +53,39 @@ export interface DayScheduleDraft {
   extraRanges: TimeRange[];
 }
 
-export interface BranchDraft {
+export interface DeliveryDraft {
+  envio_activo: boolean;
+  envio_radio_km: string;
+  envio_costo: string;
+  envio_minimo: string;
+  envio_minutos_extra: string;
+}
+
+export interface DeliveryErrors {
+  envio_activo?: string;
+  envio_radio_km?: string;
+  envio_costo?: string;
+  envio_minimo?: string;
+  envio_minutos_extra?: string;
+}
+
+export interface DeliveryPayload {
+  envio_activo: boolean;
+  envio_radio_km: number | null;
+  envio_costo: number;
+  envio_minimo: number;
+  envio_minutos_extra: number;
+}
+
+export const EMPTY_DELIVERY_DRAFT: DeliveryDraft = {
+  envio_activo: false,
+  envio_radio_km: '',
+  envio_costo: '0',
+  envio_minimo: '0',
+  envio_minutos_extra: '0',
+};
+
+export interface BranchDraft extends DeliveryDraft {
   restaurante: string;
   nombre: string;
   direccion: string;
@@ -227,7 +266,149 @@ export function draftToSchedule(
   return schedule;
 }
 
-/** Arma el cuerpo de creación de una sucursal (RF-36). */
+/** Indica si la sucursal cuenta con un par de coordenadas completo y válido. */
+export function hasValidCoordinates(latRaw: string, lngRaw: string): boolean {
+  const lat = latRaw.trim();
+  const lng = lngRaw.trim();
+  if (!lat || !lng) return false;
+  const errors = validateCoordinatePair(lat, lng);
+  return !errors.latitud && !errors.longitud;
+}
+
+/**
+ * Lee los campos `envio_*` de gestión (nunca el objeto público `envio`) para el formulario (M14).
+ */
+export function deliveryFromManagedBranch(
+  branch: Pick<
+    ManagedBranch,
+    'envio_activo' | 'envio_radio_km' | 'envio_costo' | 'envio_minimo' | 'envio_minutos_extra'
+  >,
+): DeliveryDraft {
+  return {
+    envio_activo: Boolean(branch.envio_activo),
+    envio_radio_km:
+      branch.envio_radio_km !== null && branch.envio_radio_km !== undefined
+        ? String(branch.envio_radio_km)
+        : '',
+    envio_costo:
+      branch.envio_costo !== null && branch.envio_costo !== undefined
+        ? String(branch.envio_costo)
+        : '0',
+    envio_minimo:
+      branch.envio_minimo !== null && branch.envio_minimo !== undefined
+        ? String(branch.envio_minimo)
+        : '0',
+    envio_minutos_extra:
+      branch.envio_minutos_extra !== null && branch.envio_minutos_extra !== undefined
+        ? String(branch.envio_minutos_extra)
+        : '0',
+  };
+}
+
+/**
+ * Valida la configuración de envíos a domicilio (M14):
+ * - Activar exige ubicación (coordenadas) y radio entre 0,1 y 50 km.
+ * - Costo y pedido mínimo: 0 a 1000.
+ * - Minutos extra: entero de 0 a 180.
+ */
+export function validateDeliveryConfig(draft: DeliveryDraft, hasLocation: boolean): DeliveryErrors {
+  const errors: DeliveryErrors = {};
+
+  if (draft.envio_activo && !hasLocation) {
+    errors.envio_activo =
+      'Para activar envíos a domicilio la sucursal debe tener ubicación (coordenadas).';
+  }
+
+  const radioRaw = draft.envio_radio_km.trim();
+  if (draft.envio_activo && !radioRaw) {
+    errors.envio_radio_km = 'Ingresa el radio de cobertura (entre 0,1 y 50 km).';
+  } else if (radioRaw) {
+    const radio = Number(radioRaw);
+    if (
+      !UNSIGNED_DECIMAL_PATTERN.test(radioRaw) ||
+      !Number.isFinite(radio) ||
+      radio < DELIVERY_RADIUS_MIN_KM ||
+      radio > DELIVERY_RADIUS_MAX_KM
+    ) {
+      errors.envio_radio_km = 'El radio debe estar entre 0,1 y 50 km.';
+    }
+  }
+
+  const costoRaw = draft.envio_costo.trim();
+  if (draft.envio_activo && !costoRaw) {
+    errors.envio_costo = 'Ingresa el costo de envío (entre 0 y 1000).';
+  } else if (costoRaw) {
+    const costo = Number(costoRaw);
+    if (
+      !UNSIGNED_DECIMAL_PATTERN.test(costoRaw) ||
+      !Number.isFinite(costo) ||
+      costo < 0 ||
+      costo > DELIVERY_MONEY_MAX
+    ) {
+      errors.envio_costo = 'El costo de envío debe estar entre 0 y 1000.';
+    }
+  }
+
+  const minimoRaw = draft.envio_minimo.trim();
+  if (draft.envio_activo && !minimoRaw) {
+    errors.envio_minimo = 'Ingresa el pedido mínimo (entre 0 y 1000).';
+  } else if (minimoRaw) {
+    const minimo = Number(minimoRaw);
+    if (
+      !UNSIGNED_DECIMAL_PATTERN.test(minimoRaw) ||
+      !Number.isFinite(minimo) ||
+      minimo < 0 ||
+      minimo > DELIVERY_MONEY_MAX
+    ) {
+      errors.envio_minimo = 'El pedido mínimo debe estar entre 0 y 1000.';
+    }
+  }
+
+  const minutosRaw = draft.envio_minutos_extra.trim();
+  if (draft.envio_activo && !minutosRaw) {
+    errors.envio_minutos_extra = 'Ingresa los minutos extra (entero de 0 a 180).';
+  } else if (minutosRaw) {
+    const minutos = Number(minutosRaw);
+    if (
+      !UNSIGNED_INT_PATTERN.test(minutosRaw) ||
+      !Number.isSafeInteger(minutos) ||
+      minutos < 0 ||
+      minutos > DELIVERY_EXTRA_MINUTES_MAX
+    ) {
+      errors.envio_minutos_extra = 'Los minutos extra deben ser un número entero entre 0 y 180.';
+    }
+  }
+
+  return errors;
+}
+
+/** Convierte la configuración validada de envíos al payload de la API (`envio_*`). */
+export function toDeliveryPayload(draft: DeliveryDraft): DeliveryPayload {
+  const radio = draft.envio_radio_km.trim();
+  const costo = draft.envio_costo.trim();
+  const minimo = draft.envio_minimo.trim();
+  const minutos = draft.envio_minutos_extra.trim();
+  return {
+    envio_activo: draft.envio_activo,
+    envio_radio_km: radio ? Number(radio) : null,
+    envio_costo: costo ? Number(costo) : 0,
+    envio_minimo: minimo ? Number(minimo) : 0,
+    envio_minutos_extra: minutos ? Number(minutos) : 0,
+  };
+}
+
+function hasNonDefaultDelivery(draft: DeliveryDraft): boolean {
+  const payload = toDeliveryPayload(draft);
+  return (
+    payload.envio_activo ||
+    payload.envio_radio_km !== null ||
+    payload.envio_costo !== 0 ||
+    payload.envio_minimo !== 0 ||
+    payload.envio_minutos_extra !== 0
+  );
+}
+
+/** Arma el cuerpo de creación de una sucursal (RF-36, M14). */
 export function toBranchCreate(
   draft: BranchDraft,
   horario: Schedule | null,
@@ -248,22 +429,26 @@ export function toBranchCreate(
     horario,
     latitud: coords.latitud,
     longitud: coords.longitud,
+    ...(hasNonDefaultDelivery(draft) ? toDeliveryPayload(draft) : {}),
   };
 }
 
 /**
- * Arma el cuerpo de actualización de una sucursal (RF-36, RN-24).
- * Con `fullEdit = false` (admin de sucursal) solo incluye teléfono y horario.
+ * Arma el cuerpo de actualización de una sucursal (RF-36, RN-24, M14).
+ * Con `fullEdit = false` (admin de sucursal) solo incluye teléfono, horario y `envio_*`
+ * (el backend responde 403 si se envían campos fuera de su alcance).
  */
 export function toBranchUpdate(
   draft: BranchDraft,
   horario: Schedule | null,
   fullEdit: boolean,
 ): BranchUpdateInput {
+  const delivery = toDeliveryPayload(draft);
   if (!fullEdit) {
     return {
       telefono: draft.telefono.trim() || null,
       horario,
+      ...delivery,
     };
   }
   const coords = toCoordinatePayload(draft.latitud, draft.longitud);
@@ -277,6 +462,7 @@ export function toBranchUpdate(
     horario,
     latitud: coords.latitud,
     longitud: coords.longitud,
+    ...delivery,
   };
 }
 
@@ -358,10 +544,7 @@ export function validatePauseInput(minutos: unknown, motivo: string): PauseValid
 }
 
 /** Indica si `pausada_hasta` representa una pausa vigente respecto a `now` (ms). */
-export function isBranchPaused(
-  pausadaHasta: string | null | undefined,
-  now = Date.now(),
-): boolean {
+export function isBranchPaused(pausadaHasta: string | null | undefined, now = Date.now()): boolean {
   if (!pausadaHasta) return false;
   const until = Date.parse(pausadaHasta);
   return Number.isFinite(until) && until > now;

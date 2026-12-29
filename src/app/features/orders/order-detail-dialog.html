@@ -6,26 +6,20 @@
 >
   <header class="detail-head">
     <div>
-      <h2 id="detalle-pedido-titulo">Pedido #{{ order().id }}</h2>
+      <h2 id="detalle-pedido-titulo">Pedido #{{ currentOrder().id }}</h2>
       <p class="detail-subtitle">
-        {{ order().fecha }} · {{ order().hora.slice(0, 5) }} · {{ modalityLabel() }}
-        @if (order().mesa; as mesa) {
+        {{ currentOrder().fecha }} · {{ currentOrder().hora.slice(0, 5) }} ·
+        <span [class]="'modality-tag modality-tag--' + modalityClass()">{{ modalityLabel() }}</span>
+        @if (currentOrder().mesa; as mesa) {
           · {{ mesa.nombre }}
         }
-        · Retiro: {{ pickup() }}
+        @if (!isDelivery()) {
+          · Retiro: {{ pickup() }}
+        }
       </p>
     </div>
-    <span
-      [class]="
-        'status-pill status-pill--' +
-        (order().estado === 'cancelado'
-          ? 'cancelado'
-          : order().estado === 'entregado'
-            ? 'entregado'
-            : 'activo')
-      "
-    >
-      @if (order().estado === 'cancelado') {
+    <span [class]="'status-pill status-pill--' + statusTone()">
+      @if (currentOrder().estado === 'cancelado') {
         <span aria-hidden="true">✕</span>
       }
       {{ statusLabel() }}
@@ -37,7 +31,7 @@
     }
   </header>
 
-  @if (order().estado === 'cancelado') {
+  @if (currentOrder().estado === 'cancelado') {
     <p class="banner banner--error detail-notice" role="note">
       Pedido cancelado: el stock fue devuelto
       @if (canViewPayments() && payment()?.estado === 'reembolsado') {
@@ -53,8 +47,10 @@
       <dt>Cliente</dt>
       <dd>
         {{ clientName() }}
-        @if (order().cliente?.identificacion && !order().cliente?.es_consumidor_final) {
-          <span class="meta-muted">({{ order().cliente?.identificacion }})</span>
+        @if (
+          currentOrder().cliente?.identificacion && !currentOrder().cliente?.es_consumidor_final
+        ) {
+          <span class="meta-muted">({{ currentOrder().cliente?.identificacion }})</span>
         }
       </dd>
     </div>
@@ -68,13 +64,97 @@
     </div>
   </dl>
 
+  @if (isDelivery()) {
+    <section class="delivery-box" aria-labelledby="detalle-envio-titulo">
+      <h3 id="detalle-envio-titulo" class="delivery-box__title">Envío a domicilio</h3>
+      <p class="delivery-privacy">{{ privacyNote }}</p>
+      <dl class="detail-meta detail-meta--compact">
+        <div>
+          <dt>Distancia</dt>
+          <dd class="mono">{{ distanceLabel() }}</dd>
+        </div>
+        <div>
+          <dt>Costo de envío</dt>
+          <dd class="mono">{{ formatMoney(shippingCost()) }}</dd>
+        </div>
+        <div>
+          <dt>Repartidor</dt>
+          <dd>{{ courierDisplay() }}</dd>
+        </div>
+      </dl>
+
+      @if (canAssign()) {
+        <div class="courier-assign">
+          @if (assignError(); as err) {
+            <p class="banner banner--error" role="alert">{{ err }}</p>
+          }
+          @if (assignNotice(); as ok) {
+            <p class="banner banner--info" role="status">{{ ok }}</p>
+          }
+          @if (couriersError(); as err) {
+            <p class="banner banner--error" role="alert">
+              {{ err }}
+              <button type="button" class="link-button" (click)="loadCouriers()">Reintentar</button>
+            </p>
+          }
+          <div class="courier-assign__controls">
+            <div class="field">
+              <label for="detalle-repartidor">Repartidor de la sucursal</label>
+              <select
+                id="detalle-repartidor"
+                [value]="selectedCourierId()"
+                [disabled]="assignBusy() || loadingCouriers()"
+                (change)="
+                  selectedCourierId.set($any($event.target).value); assignError.set(undefined)
+                "
+              >
+                <option value="">
+                  {{ loadingCouriers() ? 'Cargando repartidores…' : 'Elige un repartidor' }}
+                </option>
+                @for (c of couriers(); track c.id) {
+                  <option [value]="c.id" [selected]="'' + c.id === selectedCourierId()">
+                    {{ personName(c) }}
+                  </option>
+                }
+              </select>
+            </div>
+            <button
+              type="button"
+              class="btn btn--primary courier-assign__btn"
+              [disabled]="!canSubmitAssign()"
+              [attr.aria-busy]="assignBusy()"
+              (click)="assignCourier()"
+            >
+              {{
+                assignBusy() ? 'Guardando…' : currentOrder().repartidor_id ? 'Reasignar' : 'Asignar'
+              }}
+            </button>
+            @if (canRelease()) {
+              <button
+                type="button"
+                class="btn btn--ghost courier-assign__btn"
+                [disabled]="assignBusy()"
+                (click)="releaseCourier()"
+              >
+                Liberar
+              </button>
+            }
+          </div>
+          @if (!loadingCouriers() && !couriersError() && !couriers().length) {
+            <p class="meta-muted">No hay repartidores registrados en esta sucursal.</p>
+          }
+        </div>
+      }
+    </section>
+  }
+
   <h3>Productos</h3>
-  @if (order().detalles.length) {
+  @if (currentOrder().detalles.length) {
     <div class="detail-table-wrap">
       <table class="detail-table">
         <caption class="sr-only">
           Productos del pedido #{{
-            order().id
+            currentOrder().id
           }}
         </caption>
         <thead>
@@ -86,7 +166,7 @@
           </tr>
         </thead>
         <tbody>
-          @for (line of order().detalles; track line.id) {
+          @for (line of currentOrder().detalles; track line.id) {
             <tr>
               <td>
                 {{ line.producto?.nombre ?? 'Producto #' + line.producto_id }}
@@ -103,9 +183,19 @@
           }
         </tbody>
         <tfoot>
+          @if (isDelivery()) {
+            <tr class="summary-row">
+              <th scope="row" colspan="3">Subtotal</th>
+              <td class="num">{{ formatMoney(productsSubtotal()) }}</td>
+            </tr>
+            <tr class="summary-row">
+              <th scope="row" colspan="3">Envío</th>
+              <td class="num">{{ formatMoney(shippingCost()) }}</td>
+            </tr>
+          }
           <tr>
             <th scope="row" colspan="3">Total del pedido</th>
-            <td class="num total-cell">{{ formatMoney(order().valor_total) }}</td>
+            <td class="num total-cell">{{ formatMoney(currentOrder().valor_total) }}</td>
           </tr>
         </tfoot>
       </table>

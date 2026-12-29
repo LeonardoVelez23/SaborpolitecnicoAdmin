@@ -306,4 +306,35 @@ describe('HistoryPage', () => {
       'No tienes una sucursal asignada. Pide a un administrador que te asigne una.',
     );
   });
+
+  it('muestra modalidad Domicilio y permite filtrar por estado En camino', async () => {
+    const deliveryOrders = [
+      ...ORDERS,
+      order({
+        id: 104,
+        fecha: '2026-11-26',
+        hora: '13:00:00',
+        modalidad: 'domicilio',
+        estado: 'en camino',
+        valor_total: 12,
+        costo_envio: 2,
+        distancia_km: 1.8,
+        sucursal_id: 1,
+      }),
+    ];
+    const { fixture, el } = await render('cajero', deliveryOrders, PAYMENTS);
+
+    const statusSelect = el.querySelector<HTMLSelectElement>('#historial-estado')!;
+    expect([...statusSelect.options].some((o) => o.value === 'en camino')).toBe(true);
+
+    statusSelect.value = 'en camino';
+    statusSelect.dispatchEvent(new Event('change'));
+    await fixture.whenStable();
+
+    const rows = el.querySelectorAll('tbody tr');
+    expect(rows).toHaveLength(1);
+    expect(rows[0].textContent).toContain('#104');
+    expect(rows[0].textContent).toContain('Domicilio');
+    expect(rows[0].querySelector('.badge--en-camino')?.textContent?.trim()).toBe('En camino');
+  });
 });

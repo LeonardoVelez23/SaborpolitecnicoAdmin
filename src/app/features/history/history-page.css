@@ -182,6 +182,12 @@ th {
   color: var(--sh-info);
 }
 
+.badge--en-camino {
+  background: var(--sh-highlight-muted);
+  color: var(--sh-highlight-text);
+  border: 1px solid var(--sh-highlight);
+}
+
 .badge--entregado,
 .badge--pay-aprobado {
   background: var(--sh-success-muted);

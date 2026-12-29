@@ -130,6 +130,8 @@ describe('DashboardPage', () => {
     expect(el.textContent).toContain('7,75'); // ticket promedio sobre 2 pagos aprobados
     expect(el.textContent).toContain('Café Espresso');
     expect(el.textContent).toContain('Empanada de queso');
+    expect(el.textContent).toContain('En camino');
+    expect(el.textContent).toContain('Domicilio');
 
     const svg = el.querySelector('svg[role="img"]');
     expect(svg).not.toBeNull();

@@ -214,7 +214,8 @@
         <p class="optional">{{ b.direccion }}</p>
         <p class="optional">Ubicación: {{ readOnlyCoords() || 'Sin coordenadas registradas' }}</p>
         <p class="optional hint">
-          Como administrador de sucursal puedes actualizar el teléfono y el horario.
+          Como administrador de sucursal puedes actualizar el teléfono, el horario y los envíos a
+          domicilio.
         </p>
       </div>
 
@@ -232,6 +233,156 @@
         }
       </div>
     }
+
+    <fieldset class="field delivery">
+      <legend>Envíos a domicilio</legend>
+      <label class="check" for="s-envio-activo">
+        <input
+          id="s-envio-activo"
+          type="checkbox"
+          role="switch"
+          [formField]="branchForm.envio_activo"
+          [attr.aria-checked]="model().envio_activo"
+          [attr.aria-invalid]="
+            branchForm.envio_activo().touched() && branchForm.envio_activo().invalid()
+          "
+          [attr.aria-describedby]="
+            branchForm.envio_activo().touched() && branchForm.envio_activo().invalid()
+              ? 's-envio-activo-error'
+              : !hasValidLocation()
+                ? 's-envio-ubicacion-ayuda'
+                : null
+          "
+          (change)="onDeliveryToggle()"
+        />
+        Activar envíos a domicilio en esta sucursal
+      </label>
+      @if (!hasValidLocation()) {
+        <p id="s-envio-ubicacion-ayuda" class="optional hint">
+          @if (fullEdit()) {
+            Requiere ubicación (coordenadas) y radio de cobertura para poder activarse.
+          } @else {
+            Esta sucursal no tiene coordenadas registradas; pide a un administrador de restaurante
+            que las agregue para activar envíos.
+          }
+        </p>
+      }
+      @if (branchForm.envio_activo().touched() && branchForm.envio_activo().invalid()) {
+        <p id="s-envio-activo-error" class="field__error" role="alert">
+          {{ branchForm.envio_activo().errors()[0]?.message }}
+        </p>
+      }
+
+      <div class="grid delivery__grid">
+        <div class="field">
+          <label for="s-envio-radio">Radio de cobertura (km)</label>
+          <input
+            id="s-envio-radio"
+            type="text"
+            inputmode="decimal"
+            autocomplete="off"
+            placeholder="Ej. 5"
+            [formField]="branchForm.envio_radio_km"
+            [attr.aria-invalid]="
+              branchForm.envio_radio_km().touched() && branchForm.envio_radio_km().invalid()
+            "
+            [attr.aria-describedby]="
+              branchForm.envio_radio_km().touched() && branchForm.envio_radio_km().invalid()
+                ? 's-envio-radio-ayuda s-envio-radio-error'
+                : 's-envio-radio-ayuda'
+            "
+          />
+          <p id="s-envio-radio-ayuda" class="optional hint">De 0,1 a 50 km.</p>
+          @if (branchForm.envio_radio_km().touched() && branchForm.envio_radio_km().invalid()) {
+            <p id="s-envio-radio-error" class="field__error" role="alert">
+              {{ branchForm.envio_radio_km().errors()[0]?.message }}
+            </p>
+          }
+        </div>
+
+        <div class="field">
+          <label for="s-envio-costo">Costo de envío (USD)</label>
+          <input
+            id="s-envio-costo"
+            type="text"
+            inputmode="decimal"
+            autocomplete="off"
+            placeholder="0"
+            [formField]="branchForm.envio_costo"
+            [attr.aria-invalid]="
+              branchForm.envio_costo().touched() && branchForm.envio_costo().invalid()
+            "
+            [attr.aria-describedby]="
+              branchForm.envio_costo().touched() && branchForm.envio_costo().invalid()
+                ? 's-envio-costo-ayuda s-envio-costo-error'
+                : 's-envio-costo-ayuda'
+            "
+          />
+          <p id="s-envio-costo-ayuda" class="optional hint">De 0 a 1000.</p>
+          @if (branchForm.envio_costo().touched() && branchForm.envio_costo().invalid()) {
+            <p id="s-envio-costo-error" class="field__error" role="alert">
+              {{ branchForm.envio_costo().errors()[0]?.message }}
+            </p>
+          }
+        </div>
+
+        <div class="field">
+          <label for="s-envio-minimo">Pedido mínimo (USD)</label>
+          <input
+            id="s-envio-minimo"
+            type="text"
+            inputmode="decimal"
+            autocomplete="off"
+            placeholder="0"
+            [formField]="branchForm.envio_minimo"
+            [attr.aria-invalid]="
+              branchForm.envio_minimo().touched() && branchForm.envio_minimo().invalid()
+            "
+            [attr.aria-describedby]="
+              branchForm.envio_minimo().touched() && branchForm.envio_minimo().invalid()
+                ? 's-envio-minimo-ayuda s-envio-minimo-error'
+                : 's-envio-minimo-ayuda'
+            "
+          />
+          <p id="s-envio-minimo-ayuda" class="optional hint">De 0 a 1000.</p>
+          @if (branchForm.envio_minimo().touched() && branchForm.envio_minimo().invalid()) {
+            <p id="s-envio-minimo-error" class="field__error" role="alert">
+              {{ branchForm.envio_minimo().errors()[0]?.message }}
+            </p>
+          }
+        </div>
+
+        <div class="field">
+          <label for="s-envio-minutos">Minutos extra</label>
+          <input
+            id="s-envio-minutos"
+            type="text"
+            inputmode="numeric"
+            autocomplete="off"
+            placeholder="0"
+            [formField]="branchForm.envio_minutos_extra"
+            [attr.aria-invalid]="
+              branchForm.envio_minutos_extra().touched() &&
+              branchForm.envio_minutos_extra().invalid()
+            "
+            [attr.aria-describedby]="
+              branchForm.envio_minutos_extra().touched() &&
+              branchForm.envio_minutos_extra().invalid()
+                ? 's-envio-minutos-ayuda s-envio-minutos-error'
+                : 's-envio-minutos-ayuda'
+            "
+          />
+          <p id="s-envio-minutos-ayuda" class="optional hint">Entero de 0 a 180 min.</p>
+          @if (
+            branchForm.envio_minutos_extra().touched() && branchForm.envio_minutos_extra().invalid()
+          ) {
+            <p id="s-envio-minutos-error" class="field__error" role="alert">
+              {{ branchForm.envio_minutos_extra().errors()[0]?.message }}
+            </p>
+          }
+        </div>
+      </div>
+    </fieldset>
 
     <fieldset class="field schedule">
       <legend>Horario de atención</legend>

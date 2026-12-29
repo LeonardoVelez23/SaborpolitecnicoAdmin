@@ -51,6 +51,7 @@ export const HISTORY_STATUS_OPTIONS: readonly { value: HistoryStatusFilter; labe
   { value: 'confirmado', label: ORDER_STATUS_LABELS.confirmado },
   { value: 'en preparación', label: ORDER_STATUS_LABELS['en preparación'] },
   { value: 'listo', label: ORDER_STATUS_LABELS.listo },
+  { value: 'en camino', label: ORDER_STATUS_LABELS['en camino'] },
   { value: 'entregado', label: ORDER_STATUS_LABELS.entregado },
   { value: 'cancelado', label: ORDER_STATUS_LABELS.cancelado },
 ];
