@@ -101,6 +101,11 @@ th {
   color: var(--sh-warning);
 }
 
+.badge--delivery {
+  background: var(--sh-info-muted);
+  color: var(--sh-info);
+}
+
 .actions {
   white-space: nowrap;
   text-align: right;

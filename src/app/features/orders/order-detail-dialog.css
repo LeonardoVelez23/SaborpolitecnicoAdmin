@@ -43,6 +43,72 @@
   color: var(--sh-info);
 }
 
+.status-pill--en-camino {
+  background: var(--sh-highlight-muted);
+  color: var(--sh-highlight-text);
+  border: 1px solid var(--sh-highlight);
+}
+
+.modality-tag {
+  font-weight: 600;
+}
+
+.modality-tag--domicilio {
+  display: inline-block;
+  padding: 0.0625rem 0.45rem;
+  border-radius: 999px;
+  background: var(--sh-info-muted);
+  border: 1px solid var(--sh-info);
+  color: var(--sh-info);
+  font-size: 0.75rem;
+}
+
+.delivery-box,
+.payment-box {
+  padding: 0.75rem;
+  border: 1px solid var(--sh-border);
+  border-radius: var(--sh-radius-sm);
+  background: var(--sh-bg-primary);
+}
+
+.delivery-box {
+  margin-bottom: 1rem;
+}
+
+.delivery-box__title {
+  margin: 0 0 0.25rem;
+  font-size: 0.9375rem;
+}
+
+.delivery-privacy {
+  margin: 0 0 0.5rem;
+  font-size: 0.8125rem;
+  color: var(--sh-text-secondary);
+}
+
+.courier-assign {
+  margin-top: 0.75rem;
+  padding-top: 0.75rem;
+  border-top: 1px solid var(--sh-border);
+}
+
+.courier-assign__controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 0.5rem;
+}
+
+.courier-assign__controls .field {
+  flex: 1 1 12rem;
+  margin-bottom: 0;
+}
+
+.courier-assign__btn {
+  min-height: 2.75rem;
+  white-space: nowrap;
+}
+
 .status-pill--entregado {
   background: var(--sh-success-muted);
   color: var(--sh-success);
@@ -123,6 +189,14 @@
   font-weight: 700;
 }
 
+.detail-table tfoot tr.summary-row th,
+.detail-table tfoot tr.summary-row td {
+  padding-top: 0.5rem;
+  padding-bottom: 0.25rem;
+  font-weight: 500;
+  color: var(--sh-text-secondary);
+}
+
 .num,
 .mono {
   font-variant-numeric: tabular-nums;
@@ -136,13 +210,6 @@
 .total-cell {
   color: var(--sh-highlight-text);
   font-size: 1.0625rem;
-}
-
-.payment-box {
-  padding: 0.75rem;
-  border: 1px solid var(--sh-border);
-  border-radius: var(--sh-radius-sm);
-  background: var(--sh-bg-primary);
 }
 
 .payment-box--refunded {

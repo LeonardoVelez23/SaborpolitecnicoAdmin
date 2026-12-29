@@ -9,7 +9,7 @@ import {
   signal,
 } from '@angular/core';
 import { errorMessage } from '../../core/api/api';
-import { can, roleOfCargo, scopeOf } from '../../core/auth/roles';
+import { can, isStaffRole, roleOfCargo, scopeOf } from '../../core/auth/roles';
 import { SessionStore } from '../../core/auth/session-store';
 import { BranchContext } from '../../core/branches/branch-context';
 import { ToastService } from '../../core/ui/toast.service';
@@ -202,6 +202,7 @@ export class UsersPage {
     }
 
     if (this.user()?.id === saved.id) {
+      const nextRole = roleOfCargo(saved.cargo);
       this.session.updateUser({
         identificacion: saved.identificacion,
         nombres: saved.nombres,
@@ -212,7 +213,7 @@ export class UsersPage {
         turno_trabajo: saved.turno_trabajo,
         restaurante_id: saved.restaurante_id,
         sucursal_id: saved.sucursal_id,
-        rol: roleOfCargo(saved.cargo),
+        ...(isStaffRole(nextRole) ? { rol: nextRole } : {}),
       });
     }
   }

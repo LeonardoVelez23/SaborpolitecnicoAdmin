@@ -1,7 +1,7 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { errorMessage } from '../../core/api/api';
 import { passwordPolicyError } from '../../core/auth/password-policy';
-import { ROLE_LABELS, roleOfCargo, scopeOfCargo } from '../../core/auth/roles';
+import { EMPLOYEE_ROLE_LABELS, roleOfCargo, scopeOfCargo } from '../../core/auth/roles';
 import { StaffUser } from '../../core/auth/session-store';
 import { Employee } from '../users/users-api';
 import { cargoLabel, SCOPE_LABELS } from '../users/users-rules';
@@ -152,7 +152,7 @@ export function formatProfileRoleSummary(cargo: string | null | undefined): {
 } {
   return {
     cargo: cargoLabel(cargo),
-    rol: ROLE_LABELS[roleOfCargo(cargo)],
+    rol: EMPLOYEE_ROLE_LABELS[roleOfCargo(cargo)],
     scope: SCOPE_LABELS[scopeOfCargo(cargo)],
   };
 }

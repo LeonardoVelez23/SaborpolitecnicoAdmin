@@ -19,8 +19,9 @@
 
 .card__head {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 0.5rem;
+  gap: 0.375rem 0.5rem;
 }
 
 .card__head h3 {
@@ -58,6 +59,36 @@
   border-radius: 999px;
   background: var(--sh-bg-tertiary);
   font-size: 0.75rem;
+  font-weight: 600;
+}
+
+.chip--domicilio {
+  background: var(--sh-info-muted);
+  border: 1px solid var(--sh-info);
+  color: var(--sh-info);
+}
+
+.status-tag {
+  padding: 0.125rem 0.5rem;
+  border-radius: 999px;
+  font-size: 0.75rem;
+  font-weight: 700;
+}
+
+.status-tag--en-camino {
+  background: var(--sh-highlight-muted);
+  border: 1px solid var(--sh-highlight);
+  color: var(--sh-highlight-text);
+}
+
+.card__delivery-status {
+  margin: 0.125rem 0 0.25rem;
+  padding: 0.25rem 0.5rem;
+  border-radius: var(--sh-radius-sm);
+  background: var(--sh-info-muted);
+  color: var(--sh-info);
+  font-size: 0.8125rem;
+  font-weight: 600;
 }
 
 .card__client {
@@ -143,8 +174,21 @@
 }
 
 .card__actions .btn {
+  min-height: 2.5rem;
   padding: 0.4rem 0.75rem;
   font-size: 0.875rem;
+}
+
+.card__link-action {
+  display: inline-flex;
+  align-items: center;
+  min-height: 2.5rem;
+  padding: 0.25rem 0.375rem;
+  font-size: 0.875rem;
+}
+
+.card__detail-btn {
+  margin-left: auto;
 }
 
 .card__confirm {

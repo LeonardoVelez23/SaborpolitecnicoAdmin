@@ -197,7 +197,7 @@
                   <td>
                     <span class="order-id">#{{ entry.order.id }}</span>
                     <span class="meta">
-                      {{ entry.order.modalidad === 'presencial' ? 'Presencial' : 'En línea' }}
+                      {{ modalityLabels[entry.order.modalidad] }}
                       @if (entry.order.mesa; as mesa) {
                         · {{ mesa.nombre }}
                       }
@@ -215,16 +215,7 @@
                     </span>
                   </td>
                   <td>
-                    <span
-                      [class]="
-                        'badge badge--' +
-                        (entry.order.estado === 'cancelado'
-                          ? 'cancelado'
-                          : entry.order.estado === 'entregado'
-                            ? 'entregado'
-                            : 'activo')
-                      "
-                    >
+                    <span [class]="'badge badge--' + statusTone(entry.order.estado)">
                       @if (entry.order.estado === 'cancelado') {
                         <span aria-hidden="true">✕</span>
                       }
@@ -314,6 +305,8 @@
       [order]="entry.order"
       [payment]="entry.payment"
       [canViewPayments]="canViewPayments()"
+      [user]="user()"
+      (orderUpdated)="onOrderUpdated($event)"
       (closed)="onDetailClosed()"
     />
   }

@@ -2,7 +2,7 @@ import { HttpClient } from '@angular/common/http';
 import { inject, Injectable } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 import { API_BASE_URL } from '../api/api';
-import { isStaffRole } from './roles';
+import { isCourierRole, isStaffRole } from './roles';
 import { StaffUser } from './session-store';
 
 interface LoginResponse {
@@ -17,7 +17,8 @@ interface MessageResponse {
   message: string;
 }
 
-export type LoginResult = { kind: 'staff'; token: string; user: StaffUser } | { kind: 'client' };
+export type LoginResult =
+  { kind: 'staff'; token: string; user: StaffUser } | { kind: 'courier' } | { kind: 'client' };
 
 /** Endpoints públicos de autenticación (`/auth/*`). */
 @Injectable({ providedIn: 'root' })
@@ -34,6 +35,7 @@ export class AuthApi {
       }),
     );
     const { rol, ...rest } = response.user;
+    if (isCourierRole(rol)) return { kind: 'courier' };
     if (!isStaffRole(rol)) return { kind: 'client' };
     return { kind: 'staff', token: response.token, user: { ...rest, rol } };
   }

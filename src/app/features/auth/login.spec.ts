@@ -6,7 +6,7 @@ import { API_BASE_URL } from '../../core/api/api';
 import { passwordPolicyError } from '../../core/auth/password-policy';
 import { SessionStore } from '../../core/auth/session-store';
 import { fakeJwt, staffUser } from '../../core/auth/testing';
-import { CLIENT_NOT_ALLOWED, Login } from './login';
+import { CLIENT_NOT_ALLOWED, COURIER_NOT_ALLOWED, Login } from './login';
 
 const API = 'https://api.test/api/v1';
 
@@ -60,6 +60,20 @@ describe('Login', () => {
     await vi.waitFor(async () => {
       await fixture.whenStable();
       expect(el.textContent).toContain(CLIENT_NOT_ALLOWED);
+    });
+    expect(TestBed.inject(SessionStore).isAuthenticated()).toBe(false);
+  });
+
+  it('un repartidor no entra al panel y ve el aviso de la app SaborHub', async () => {
+    const { fixture, el } = await submit('repartidor@example.com', 'Secreta1!');
+    backend.expectOne(`${API}/auth/login`).flush({
+      success: true,
+      token: fakeJwt(1200),
+      user: { ...staffUser(), rol: 'repartidor', cargo: 'repartidor' },
+    });
+    await vi.waitFor(async () => {
+      await fixture.whenStable();
+      expect(el.textContent).toContain(COURIER_NOT_ALLOWED);
     });
     expect(TestBed.inject(SessionStore).isAuthenticated()).toBe(false);
   });

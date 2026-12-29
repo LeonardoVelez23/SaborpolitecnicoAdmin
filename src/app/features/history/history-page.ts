@@ -16,7 +16,9 @@ import { OrderDetailDialog } from '../orders/order-detail-dialog';
 import {
   formatMoney,
   METHOD_LABELS,
+  MODALITY_LABELS,
   ORDER_STATUS_LABELS,
+  orderStatusTone,
   PAYMENT_LABELS,
 } from '../orders/order-rules';
 import { Order, Payment } from '../orders/orders-api';
@@ -57,7 +59,7 @@ export class HistoryPage {
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly injector = inject(Injector);
 
-  private readonly user = computed(() => this.session.user());
+  protected readonly user = computed(() => this.session.user());
   private detailOpener: { trigger: HTMLElement | null; orderId: number } | undefined;
 
   protected readonly canViewPayments = computed(() => can(this.user(), 'payments.view'));
@@ -82,6 +84,8 @@ export class HistoryPage {
   protected readonly statusOptions = HISTORY_STATUS_OPTIONS;
   protected readonly methodOptions = HISTORY_PAYMENT_METHOD_OPTIONS;
   protected readonly statusLabels = ORDER_STATUS_LABELS;
+  protected readonly modalityLabels = MODALITY_LABELS;
+  protected readonly statusTone = orderStatusTone;
   protected readonly paymentLabels = PAYMENT_LABELS;
   protected readonly methodLabels = METHOD_LABELS;
   protected readonly formatMoney = formatMoney;
@@ -233,5 +237,13 @@ export class HistoryPage {
       },
       { injector: this.injector },
     );
+  }
+
+  protected onOrderUpdated(updated: Order): void {
+    this.orders.update((list) => list.map((o) => (o.id === updated.id ? updated : o)));
+    const current = this.selectedEntry();
+    if (current?.order.id === updated.id) {
+      this.selectedEntry.set({ ...current, order: updated });
+    }
   }
 }

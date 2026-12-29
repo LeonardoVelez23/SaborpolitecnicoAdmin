@@ -11,7 +11,8 @@
       <h2 id="sucursales-titulo">Sucursales</h2>
       @if (!canManage()) {
         <p class="subtitle">
-          Puedes actualizar el teléfono y el horario de atención de tu sucursal.
+          Puedes actualizar el teléfono, el horario de atención y los envíos a domicilio de tu
+          sucursal.
         </p>
       }
     </div>
@@ -70,11 +71,11 @@
                     <span [class]="b.activa ? 'badge badge--on' : 'badge badge--off'">
                       {{ b.activa ? 'Activa' : 'Inactiva' }}
                     </span>
+                    @if (b.envio_activo) {
+                      <span class="badge badge--delivery">Envíos activos</span>
+                    }
                     @if (formatBranchPauseLabel(b.pausada_hasta); as pauseLabel) {
-                      <span
-                        class="badge badge--paused"
-                        [attr.title]="b.motivo_pausa || null"
-                      >
+                      <span class="badge badge--paused" [attr.title]="b.motivo_pausa || null">
                         {{ pauseLabel }}
                       </span>
                     }

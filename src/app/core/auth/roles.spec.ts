@@ -2,6 +2,7 @@ import {
   Action,
   can,
   homeFor,
+  isCourierRole,
   isMultiBranch,
   isStaffRole,
   menuFor,
@@ -92,10 +93,15 @@ describe('roles y menú (RNF-14)', () => {
     expect(homeFor('mesero')).toBe('/pedidos');
   });
 
-  it('cliente no es un rol del personal', () => {
+  it('cliente y repartidor no son roles del personal del panel', () => {
     expect(isStaffRole('cliente')).toBe(false);
+    expect(isStaffRole('repartidor')).toBe(false);
+    expect(STAFF_ROLES).not.toContain('repartidor');
+    expect(isCourierRole('repartidor')).toBe(true);
+    expect(isCourierRole('cajero')).toBe(false);
     expect(isStaffRole('cajero')).toBe(true);
     expect(isStaffRole(undefined)).toBe(false);
+    expect(menuFor({ rol: 'repartidor' as unknown as StaffRole, cargo: 'repartidor' })).toEqual([]);
   });
 });
 
@@ -226,6 +232,7 @@ describe('can (tabla declarativa de permisos)', () => {
     expect(scopeOfCargo('admin_restaurante')).toBe('restaurant');
     expect(scopeOfCargo('admin')).toBe('branch');
     expect(scopeOfCargo('cajero')).toBe('branch');
+    expect(scopeOfCargo('repartidor')).toBe('branch');
     expect(scopeOfCargo(null)).toBe('branch');
 
     expect(roleOfCargo('superadmin')).toBe('admin');
@@ -234,6 +241,8 @@ describe('can (tabla declarativa de permisos)', () => {
     expect(roleOfCargo('cajero')).toBe('cajero');
     expect(roleOfCargo('mesero')).toBe('mesero');
     expect(roleOfCargo('cocinero')).toBe('cocinero');
+    expect(roleOfCargo('repartidor')).toBe('repartidor');
+    expect(roleOfCargo('  Repartidor  ')).toBe('repartidor');
     expect(roleOfCargo('chef')).toBe('empleado');
     expect(roleOfCargo(undefined)).toBe('empleado');
 
@@ -270,6 +279,8 @@ describe('can (tabla declarativa de permisos)', () => {
       'orders.deliver': ['admin', 'empleado', 'cajero', 'cocinero', 'mesero'],
       'orders.deliverWithoutCode': ['admin'],
       'orders.cancel': ['admin', 'empleado', 'cajero'],
+      'orders.cancelInTransit': ['admin'],
+      'orders.assignCourier': ['admin'],
       'orders.charge': ['admin', 'empleado', 'cajero'],
       'orders.prepare': ['cocinero'],
       'orders.delete': ['admin'],

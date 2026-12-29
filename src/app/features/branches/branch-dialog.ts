@@ -18,15 +18,19 @@ import {
   BranchDraft,
   COORDINATES_HELP,
   DayScheduleDraft,
+  deliveryFromManagedBranch,
   draftToSchedule,
+  EMPTY_DELIVERY_DRAFT,
   formatCoordinates,
+  GOOGLE_PLACE_ID_HELP_URL,
+  googleMapsPlaceUrl,
+  hasValidCoordinates,
   parseCoordinatePair,
   scheduleToDraft,
   toBranchCreate,
   toBranchUpdate,
-  googleMapsPlaceUrl,
-  GOOGLE_PLACE_ID_HELP_URL,
   validateCoordinatePair,
+  validateDeliveryConfig,
   validateGooglePlaceId,
   validateScheduleDraft,
 } from './branch-rules';
@@ -71,6 +75,7 @@ export class BranchDialog {
     activa: true,
     latitud: '',
     longitud: '',
+    ...EMPTY_DELIVERY_DRAFT,
   });
 
   private readonly initialSchedule = scheduleToDraft(null);
@@ -80,6 +85,9 @@ export class BranchDialog {
   protected readonly isEditing = computed(() => this.branch() !== undefined);
   protected readonly hasCoordinates = computed(
     () => this.model().latitud.trim().length > 0 || this.model().longitud.trim().length > 0,
+  );
+  protected readonly hasValidLocation = computed(() =>
+    hasValidCoordinates(this.model().latitud, this.model().longitud),
   );
   protected readonly placeTestUrl = computed(() =>
     googleMapsPlaceUrl(this.model().nombre, this.model().google_place_id),
@@ -124,6 +132,76 @@ export class BranchDialog {
       const err = validateCoordinatePair(valueOf(path.latitud), value()).longitud;
       return err ? { kind: 'longitud', message: err } : undefined;
     });
+    validate(path.envio_activo, ({ value, valueOf }) => {
+      const hasLocation = hasValidCoordinates(valueOf(path.latitud), valueOf(path.longitud));
+      const err = validateDeliveryConfig(
+        {
+          envio_activo: value(),
+          envio_radio_km: valueOf(path.envio_radio_km),
+          envio_costo: valueOf(path.envio_costo),
+          envio_minimo: valueOf(path.envio_minimo),
+          envio_minutos_extra: valueOf(path.envio_minutos_extra),
+        },
+        hasLocation,
+      ).envio_activo;
+      return err ? { kind: 'envio_activo', message: err } : undefined;
+    });
+    validate(path.envio_radio_km, ({ value, valueOf }) => {
+      const hasLocation = hasValidCoordinates(valueOf(path.latitud), valueOf(path.longitud));
+      const err = validateDeliveryConfig(
+        {
+          envio_activo: valueOf(path.envio_activo),
+          envio_radio_km: value(),
+          envio_costo: valueOf(path.envio_costo),
+          envio_minimo: valueOf(path.envio_minimo),
+          envio_minutos_extra: valueOf(path.envio_minutos_extra),
+        },
+        hasLocation,
+      ).envio_radio_km;
+      return err ? { kind: 'envio_radio_km', message: err } : undefined;
+    });
+    validate(path.envio_costo, ({ value, valueOf }) => {
+      const hasLocation = hasValidCoordinates(valueOf(path.latitud), valueOf(path.longitud));
+      const err = validateDeliveryConfig(
+        {
+          envio_activo: valueOf(path.envio_activo),
+          envio_radio_km: valueOf(path.envio_radio_km),
+          envio_costo: value(),
+          envio_minimo: valueOf(path.envio_minimo),
+          envio_minutos_extra: valueOf(path.envio_minutos_extra),
+        },
+        hasLocation,
+      ).envio_costo;
+      return err ? { kind: 'envio_costo', message: err } : undefined;
+    });
+    validate(path.envio_minimo, ({ value, valueOf }) => {
+      const hasLocation = hasValidCoordinates(valueOf(path.latitud), valueOf(path.longitud));
+      const err = validateDeliveryConfig(
+        {
+          envio_activo: valueOf(path.envio_activo),
+          envio_radio_km: valueOf(path.envio_radio_km),
+          envio_costo: valueOf(path.envio_costo),
+          envio_minimo: value(),
+          envio_minutos_extra: valueOf(path.envio_minutos_extra),
+        },
+        hasLocation,
+      ).envio_minimo;
+      return err ? { kind: 'envio_minimo', message: err } : undefined;
+    });
+    validate(path.envio_minutos_extra, ({ value, valueOf }) => {
+      const hasLocation = hasValidCoordinates(valueOf(path.latitud), valueOf(path.longitud));
+      const err = validateDeliveryConfig(
+        {
+          envio_activo: valueOf(path.envio_activo),
+          envio_radio_km: valueOf(path.envio_radio_km),
+          envio_costo: valueOf(path.envio_costo),
+          envio_minimo: valueOf(path.envio_minimo),
+          envio_minutos_extra: value(),
+        },
+        hasLocation,
+      ).envio_minutos_extra;
+      return err ? { kind: 'envio_minutos_extra', message: err } : undefined;
+    });
   });
 
   constructor() {
@@ -140,6 +218,7 @@ export class BranchDialog {
           activa: b.activa,
           latitud: b.latitud !== null && b.latitud !== undefined ? String(b.latitud) : '',
           longitud: b.longitud !== null && b.longitud !== undefined ? String(b.longitud) : '',
+          ...deliveryFromManagedBranch(b),
         });
         const draft = scheduleToDraft(b.horario);
         this.unrestrictedSchedule.set(draft.unrestricted);
@@ -177,6 +256,10 @@ export class BranchDialog {
 
   protected clearCoordinates(): void {
     this.model.update((m) => ({ ...m, latitud: '', longitud: '' }));
+  }
+
+  protected onDeliveryToggle(): void {
+    this.branchForm.envio_activo().markAsTouched();
   }
 
   protected toggleDay(key: DayKey, open: boolean): void {

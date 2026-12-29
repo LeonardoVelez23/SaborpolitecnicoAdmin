@@ -8,6 +8,7 @@ import {
   canDeleteEmployee,
   canEditEmployee,
   canResetEmployeePassword,
+  cargoLabel,
   EmployeeDraft,
   filterEmployees,
   mapEmployeeServerError,
@@ -64,9 +65,27 @@ const VALID_DRAFT: EmployeeDraft = {
 };
 
 describe('users-rules — alcance y cargos asignables (RN-24)', () => {
-  it('admin de sucursal solo asigna cargos de sucursal, nunca admin_restaurante ni superadmin', () => {
-    const values = assignableCargosFor(BRANCH_ADMIN).map((c) => c.value);
-    expect(values).toEqual(['cajero', 'mesero', 'cocinero', 'empleado', 'admin']);
+  it('admin de sucursal solo asigna cargos de sucursal (incluye repartidor), nunca admin_restaurante ni superadmin', () => {
+    const cargos = assignableCargosFor(BRANCH_ADMIN);
+    expect(cargos.map((c) => c.value)).toEqual([
+      'cajero',
+      'mesero',
+      'cocinero',
+      'repartidor',
+      'empleado',
+      'admin',
+    ]);
+    const courierOpt = cargos.find((c) => c.value === 'repartidor');
+    expect(courierOpt).toEqual({
+      value: 'repartidor',
+      label: 'Repartidor',
+      role: 'repartidor',
+      scope: 'branch',
+      scopeLabel: 'Sucursal',
+    });
+    expect(cargoLabel('repartidor')).toBe('Repartidor');
+    expect(targetLocationMode(BRANCH_ADMIN, 'repartidor')).toBe('branch_fixed');
+    expect(targetLocationMode(RESTAURANT_ADMIN, 'repartidor')).toBe('branch_select');
     expect(canAssignCargo(BRANCH_ADMIN, 'admin_restaurante')).toBe(false);
     expect(canAssignCargo(BRANCH_ADMIN, 'superadmin')).toBe(false);
   });
@@ -248,6 +267,30 @@ describe('validación, transformación, filtros y errores del servidor', () => {
     expect(
       filterEmployees(list, { text: '', cargo: 'todos', branchId: 10 }).map((e) => e.id),
     ).toEqual([1]);
+
+    const withCourier: Employee[] = [
+      ...list,
+      {
+        id: 3,
+        identificacion: '1700000003',
+        nombres: 'Pedro',
+        apellidos: 'López',
+        correo_electronico: 'pedro@example.com',
+        telefono: null,
+        cargo: 'repartidor',
+        turno_trabajo: 'Tarde',
+        restaurante_id: 1,
+        sucursal_id: 10,
+      },
+    ];
+    expect(
+      filterEmployees(withCourier, { text: '', cargo: 'repartidor', branchId: undefined }).map(
+        (e) => e.id,
+      ),
+    ).toEqual([3]);
+    expect(
+      filterEmployees(withCourier, { text: '', cargo: 'empleado', branchId: undefined }),
+    ).toHaveLength(0);
   });
 
   it('clasifica errores 409 duplicado y 400 junto al campo correspondiente', () => {

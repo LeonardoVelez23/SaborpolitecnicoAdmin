@@ -187,4 +187,13 @@ describe('AssistedOrderDialog', () => {
 
     expect(el.querySelector('#cliente-q-error')?.textContent).toContain('Servicio no disponible');
   });
+
+  it('no ofrece la modalidad domicilio (solo presencial y en línea)', async () => {
+    const { el } = await render();
+    const modalityLabels = [...el.querySelectorAll('fieldset .option')].map((l) =>
+      l.textContent?.trim(),
+    );
+    expect(modalityLabels).toEqual(['Presencial', 'En línea']);
+    expect(el.textContent).not.toContain('Domicilio');
+  });
 });

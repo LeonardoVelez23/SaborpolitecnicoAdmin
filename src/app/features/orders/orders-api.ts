@@ -4,8 +4,15 @@ import { firstValueFrom, Observable } from 'rxjs';
 import { API_BASE_URL, ApiResponse } from '../../core/api/api';
 
 export type OrderStatus =
-  'solicitado' | 'confirmado' | 'en preparación' | 'listo' | 'entregado' | 'cancelado';
-export type Modality = 'presencial' | 'en línea';
+  | 'solicitado'
+  | 'confirmado'
+  | 'en preparación'
+  | 'listo'
+  | 'en camino'
+  | 'entregado'
+  | 'cancelado';
+export type AssistedModality = 'presencial' | 'en línea';
+export type Modality = AssistedModality | 'domicilio';
 export type PaymentMethod = 'efectivo' | 'tarjeta' | 'transferencia';
 export type PaymentStatus = 'pendiente' | 'aprobado' | 'rechazado' | 'reembolsado';
 export type AffiliationStatus = 'activo' | 'bloqueado' | 'retirado';
@@ -56,11 +63,20 @@ export interface Order {
   requiere_codigo?: boolean;
   /** El código agotó los 5 intentos: solo un admin entrega sin código. */
   codigo_bloqueado?: boolean;
+  /** Distancia haversine al punto de entrega en km (solo domicilio; nunca dirección, RN-93). */
+  distancia_km?: number | null;
+  /** Costo de envío congelado en el pedido (RN-90). */
+  costo_envio?: number;
+  /** Empleado repartidor asignado a la entrega (RN-91). */
+  repartidor_id?: number | null;
+  /** Momento en que el repartidor marcó el pedido en camino (M14). */
+  en_camino_en?: string | null;
   createdAt: string;
   cliente?: PersonRef | null;
   mesa?: TableRef | null;
   empleadoResponsable?: PersonRef | null;
   empleadoPreparacion?: PersonRef | null;
+  repartidor?: PersonRef | null;
   detalles: OrderLine[];
 }
 
@@ -108,7 +124,7 @@ export interface PaymentInput {
 
 export interface AssistedOrderInput {
   cliente_id: number;
-  modalidad: Modality;
+  modalidad: AssistedModality;
   detalles: { producto_id: number; cantidad: number }[];
 }
 
@@ -128,6 +144,15 @@ export class OrdersApi {
 
   updateOrder(id: number, changes: OrderUpdate): Promise<Order> {
     return data(this.http.put<ApiResponse<Order>>(`${this.baseUrl}/pedidos/${id}`, changes));
+  }
+
+  /** Asigna o libera el repartidor de un pedido a domicilio (`PUT /entregas/:id/repartidor`, solo admin). */
+  assignCourier(orderId: number, repartidorId: number | null): Promise<Order> {
+    return data(
+      this.http.put<ApiResponse<Order>>(`${this.baseUrl}/entregas/${orderId}/repartidor`, {
+        repartidor_id: repartidorId,
+      }),
+    );
   }
 
   /** Registra el pago del pedido como aprobado (cobro en caja). */

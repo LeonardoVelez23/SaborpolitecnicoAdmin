@@ -12,7 +12,7 @@ import { todayIn } from './order-rules';
 import { Order, Payment } from './orders-api';
 import { OrdersBoard } from './orders-board';
 import { OrderSoundService } from './order-sound.service';
-import { order } from './testing';
+import { order, payment } from './testing';
 
 const API = 'https://api.test/api/v1';
 
@@ -193,7 +193,7 @@ describe('OrdersBoard', () => {
     const cardButtons = [...el.querySelectorAll('sh-order-card button')].map((b) =>
       b.textContent?.trim(),
     );
-    expect(cardButtons).toEqual(['Marcar entregado']);
+    expect(cardButtons).toEqual(['Marcar entregado', 'Ver detalle']);
 
     el.querySelector<HTMLButtonElement>('sh-order-card button')!.click();
     expect(el.querySelector('sh-pickup-code-dialog')).toBeNull();
@@ -344,6 +344,54 @@ describe('OrdersBoard', () => {
     await fixture.whenStable();
     expect(soundMock.unlock).toHaveBeenCalledTimes(1);
     expect(buttons(el)).not.toContain('Activar sonido');
+  });
+
+  it('muestra la columna En camino y permite al admin entregar sin código con bloqueo y pago aprobado', async () => {
+    const inTransit = order({
+      id: 77,
+      fecha: today,
+      modalidad: 'domicilio',
+      estado: 'en camino',
+      codigo_bloqueado: true,
+      empleado_id: 2,
+      repartidor_id: 10,
+      repartidor: { id: 10, nombres: 'Pedro', apellidos: 'López' },
+    });
+    const { fixture, el } = await render(
+      'admin',
+      [inTransit],
+      [payment({ pedido_id: 77, estado: 'aprobado' })],
+    );
+
+    const columns = [...el.querySelectorAll('section.column')];
+    expect(columns).toHaveLength(5);
+    expect(columns[4].textContent).toContain('En camino');
+    expect(columns[4].textContent).toContain('#77');
+    expect(columns[4].textContent).toContain('Pedro López');
+
+    const bypassBtn = [...columns[4].querySelectorAll('button')].find(
+      (b) => b.textContent?.trim() === 'Entregar sin código',
+    )!;
+    bypassBtn.click();
+    await fixture.whenStable();
+
+    const dialog = el.querySelector('sh-pickup-code-dialog')!;
+    expect(dialog).not.toBeNull();
+    [...dialog.querySelectorAll('button')]
+      .find((b) => b.textContent?.includes('Entregar sin código'))!
+      .click();
+    await fixture.whenStable();
+    [...dialog.querySelectorAll('button')]
+      .find((b) => b.textContent?.includes('Confirmo, entregar'))!
+      .click();
+
+    const req = backend.expectOne(`${API}/pedidos/77`);
+    expect(req.request.method).toBe('PUT');
+    expect(req.request.body).toEqual({ estado: 'entregado', entrega_sin_codigo: true });
+    req.flush({ success: true, data: { ...inTransit, estado: 'entregado' } });
+    await fixture.whenStable();
+    flushBoardLoad('admin', []);
+    backend.verify();
   });
 
   it('muestra el error del servidor', async () => {

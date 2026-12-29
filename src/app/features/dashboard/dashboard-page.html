@@ -297,7 +297,9 @@
                         ? 'danger'
                         : item.status === 'entregado'
                           ? 'success'
-                          : 'accent')
+                          : item.status === 'en camino'
+                            ? 'highlight'
+                            : 'accent')
                     "
                     [style.width.%]="item.percentage"
                   ></div>

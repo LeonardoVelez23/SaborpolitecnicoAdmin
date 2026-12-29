@@ -33,9 +33,14 @@ describe('SessionStore', () => {
     expect(sessionStorage.getItem('sh_token')).toBeNull();
   });
 
-  it('no restaura un usuario que no es del personal', () => {
+  it('no restaura un usuario que no es del personal (ni cliente ni repartidor)', () => {
     sessionStorage.setItem('sh_token', fakeJwt(3600));
     sessionStorage.setItem('sh_user', JSON.stringify({ ...staffUser(), rol: 'cliente' }));
+    expect(TestBed.inject(SessionStore).isAuthenticated()).toBe(false);
+
+    TestBed.resetTestingModule();
+    sessionStorage.setItem('sh_token', fakeJwt(3600));
+    sessionStorage.setItem('sh_user', JSON.stringify({ ...staffUser(), rol: 'repartidor' }));
     expect(TestBed.inject(SessionStore).isAuthenticated()).toBe(false);
   });
 

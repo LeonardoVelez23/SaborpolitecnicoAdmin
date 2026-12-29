@@ -12,7 +12,7 @@ import {
 } from '@angular/core';
 import { errorMessage } from '../../core/api/api';
 import { formatMoney, personName } from './order-rules';
-import { ClientMatch, Modality, Order, OrdersApi, Product } from './orders-api';
+import { AssistedModality, ClientMatch, Order, OrdersApi, Product } from './orders-api';
 
 interface Line {
   product: Product;
@@ -47,7 +47,7 @@ export class AssistedOrderDialog {
   protected readonly selectedProductId = signal<number | null>(null);
   protected readonly qty = signal(1);
   protected readonly lines = signal<Line[]>([]);
-  protected readonly modalidad = signal<Modality>('presencial');
+  protected readonly modalidad = signal<AssistedModality>('presencial');
 
   protected readonly busy = signal(false);
   protected readonly error = signal<string | undefined>(undefined);

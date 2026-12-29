@@ -1,9 +1,12 @@
 import {
+  afterNextRender,
   ChangeDetectionStrategy,
   Component,
   computed,
   DestroyRef,
+  ElementRef,
   inject,
+  Injector,
   signal,
 } from '@angular/core';
 import { errorMessage } from '../../core/api/api';
@@ -15,6 +18,7 @@ import { BranchesApi, ManagedBranch } from '../branches/branches-api';
 import { formatOrdersPausedNotice } from '../branches/branch-rules';
 import { AssistedOrderDialog } from './assisted-order-dialog';
 import { AssignField, OrderCard } from './order-card';
+import { OrderDetailDialog } from './order-detail-dialog';
 import {
   ACTIVE_STATUSES,
   advanceChanges,
@@ -42,7 +46,14 @@ type BranchPauseSnapshot = Pick<ManagedBranch, 'id' | 'nombre' | 'pausada_hasta'
 /** Tablero de pedidos de la sucursal (RF-15 a RF-21, RF-23, RF-98, RF-100, RF-101). */
 @Component({
   selector: 'sh-orders-board',
-  imports: [OrderCard, PaymentDialog, AssistedOrderDialog, PickupCodeDialog, PauseOrdersDialog],
+  imports: [
+    OrderCard,
+    OrderDetailDialog,
+    PaymentDialog,
+    AssistedOrderDialog,
+    PickupCodeDialog,
+    PauseOrdersDialog,
+  ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './orders-board.html',
   styleUrl: './orders-board.css',
@@ -54,9 +65,12 @@ export class OrdersBoard {
   private readonly session = inject(SessionStore);
   private readonly toast = inject(ToastService);
   protected readonly sound = inject(OrderSoundService);
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
+  private readonly injector = inject(Injector);
 
   private seenOrderIds: Set<number> | null = null;
   private newOrderAlertTimer: ReturnType<typeof setTimeout> | undefined;
+  private detailOpener: { trigger: HTMLElement | null; orderId: number } | undefined;
 
   protected readonly user = computed(() => this.session.user()!);
 
@@ -72,6 +86,7 @@ export class OrdersBoard {
   protected readonly busyId = signal<number | undefined>(undefined);
   protected readonly charging = signal<Order | undefined>(undefined);
   protected readonly delivering = signal<Order | undefined>(undefined);
+  protected readonly viewing = signal<Order | undefined>(undefined);
   protected readonly creating = signal(false);
   protected readonly pausing = signal(false);
   protected readonly resumingPause = signal(false);
@@ -79,6 +94,7 @@ export class OrdersBoard {
   protected readonly newOrdersAlert = signal<string | undefined>(undefined);
 
   protected readonly canCreate = computed(() => can(this.user(), 'orders.create'));
+  protected readonly canViewPayments = computed(() => can(this.user(), 'payments.view'));
   protected readonly canPause = computed(() => can(this.user(), 'branches.pause'));
   protected readonly activeBranchId = computed(() => this.branchContext.branchId());
   protected readonly canOpenPause = computed(
@@ -216,6 +232,47 @@ export class OrdersBoard {
   protected onCreated(order: Order): void {
     this.toast.success(`Pedido #${order.id} creado.`);
     void this.load(true);
+  }
+
+  protected openDetail(order: Order): void {
+    const trigger =
+      typeof document !== 'undefined' && document.activeElement instanceof HTMLElement
+        ? document.activeElement
+        : null;
+    this.detailOpener = { trigger, orderId: order.id };
+    this.viewing.set(order);
+  }
+
+  protected onDetailClosed(): void {
+    const opener = this.detailOpener;
+    this.detailOpener = undefined;
+    this.viewing.set(undefined);
+    afterNextRender(
+      () => {
+        if (opener?.trigger?.isConnected) {
+          opener.trigger.focus();
+          return;
+        }
+        if (opener) {
+          this.host.nativeElement
+            .querySelector<HTMLElement>(`[data-order-detail="${opener.orderId}"]`)
+            ?.focus();
+        }
+      },
+      { injector: this.injector },
+    );
+  }
+
+  protected onOrderUpdated(updated: Order): void {
+    this.orders.update((list) => list.map((o) => (o.id === updated.id ? updated : o)));
+    if (this.viewing()?.id === updated.id) {
+      this.viewing.set(updated);
+    }
+    this.toast.success(
+      updated.repartidor_id
+        ? `Repartidor asignado al pedido #${updated.id}.`
+        : `Repartidor liberado del pedido #${updated.id}.`,
+    );
   }
 
   protected openPauseDialog(): void {
